@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
-import { motion, useScroll, useTransform, type Variants } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import { getLenis } from "@/components/SmoothScroll";
 
 // ─── Seeded particle config (generated once on mount, avoids hydration mismatch)
@@ -58,22 +58,85 @@ function LiveDate() {
     setDateStr(formatted.toUpperCase());
   }, []);
 
+  return <>{dateStr}</>;
+}
+
+// ─── Masked line reveal — text rises out of an overflow-hidden strip ─────────
+function RevealLine({
+  children,
+  delay = 0,
+  className = "",
+}: {
+  children: React.ReactNode;
+  delay?: number;
+  className?: string;
+}) {
   return (
-    <span className="font-[var(--font-mono)] text-xs tracking-[0.25em] text-[var(--color-text-secondary)]">
-      MATCHDAY  •  {dateStr}
-    </span>
+    <div className={`overflow-hidden ${className}`}>
+      <motion.div
+        initial={{ y: "115%" }}
+        animate={{ y: "0%" }}
+        transition={{ duration: 1.1, delay, ease: [0.22, 1, 0.36, 1] }}
+      >
+        {children}
+      </motion.div>
+    </div>
   );
 }
 
-// ─── Typed fade-up variant ────────────────────────────────────────────────────
-const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 30 },
-  visible: (delay: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.8, delay, ease: "easeOut" as const },
-  }),
-};
+// ─── Rotating circular "kick off" button ─────────────────────────────────────
+function KickoffButton() {
+  const scrollDown = () => {
+    const lenis = getLenis();
+    if (lenis) {
+      lenis.scrollTo("#dressing-room", { duration: 1.6 });
+    } else {
+      document.getElementById("dressing-room")?.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
+  return (
+    <button
+      onClick={scrollDown}
+      className="group relative w-28 h-28 sm:w-36 sm:h-36 cursor-pointer"
+      aria-label="Kick off — scroll to next section"
+    >
+      {/* Rotating ring text */}
+      <motion.svg
+        viewBox="0 0 100 100"
+        className="absolute inset-0 w-full h-full"
+        animate={{ rotate: 360 }}
+        transition={{ duration: 18, repeat: Infinity, ease: "linear" }}
+      >
+        <defs>
+          <path id="kickoff-circle" d="M 50,50 m -38,0 a 38,38 0 1,1 76,0 a 38,38 0 1,1 -76,0" />
+        </defs>
+        <text
+          fill="var(--color-gold)"
+          fontSize="10.5"
+          letterSpacing="3.5"
+          style={{ fontFamily: "var(--font-mono)", textTransform: "uppercase" }}
+        >
+          <textPath href="#kickoff-circle">
+            Kick off · Kick off · Kick
+          </textPath>
+        </text>
+      </motion.svg>
+      {/* Centre arrow */}
+      <span className="absolute inset-0 flex items-center justify-center">
+        <motion.span
+          className="text-2xl sm:text-3xl text-[var(--color-gold)] group-hover:text-[var(--color-amber)] transition-colors"
+          animate={{ y: [0, 6, 0] }}
+          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+        >
+          ↓
+        </motion.span>
+      </span>
+      {/* Hover halo */}
+      <span className="absolute inset-3 rounded-full border border-[rgba(201,147,58,0.25)] group-hover:border-[rgba(201,147,58,0.7)] group-hover:scale-105 transition-all duration-300" />
+    </button>
+  );
+}
 
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function MatchdayCard() {
@@ -82,16 +145,15 @@ export default function MatchdayCard() {
   const glowRef = useRef<HTMLDivElement>(null);   // direct DOM ref — no re-renders
 
   // Scroll-linked parallax: progress 0 → 1 as the hero scrolls out of view.
-  // The video drifts slower than the page (depth), the card lifts away faster.
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ["start start", "end start"],
   });
   const videoY = useTransform(scrollYProgress, [0, 1], ["0%", "28%"]);
   const videoScale = useTransform(scrollYProgress, [0, 1], [1.05, 1.22]);
-  const cardY = useTransform(scrollYProgress, [0, 1], [0, -160]);
-  const cardScale = useTransform(scrollYProgress, [0, 1], [1, 0.94]);
-  const cardOpacity = useTransform(scrollYProgress, [0, 0.65], [1, 0]);
+  const titleY = useTransform(scrollYProgress, [0, 1], [0, -220]);
+  const titleOpacity = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
+  const stripY = useTransform(scrollYProgress, [0, 1], [0, 120]);
   const exitDim = useTransform(scrollYProgress, [0.25, 1], [0, 0.85]);
 
   // Bypass React state entirely: mutate the glow element's style directly
@@ -115,11 +177,9 @@ export default function MatchdayCard() {
     <section
       id="matchday-card"
       ref={sectionRef}
-      className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[var(--color-pitch)]"
+      className="relative min-h-screen flex flex-col overflow-hidden bg-[var(--color-pitch)]"
     >
-      {/* ── Full-section background video — blurred, darkened, cinematic ── */}
-      {/* Parallax: drifts down & zooms slightly as you scroll past, so the
-          foreground card appears to float above it */}
+      {/* ── Full-section background video — parallax layer ── */}
       <motion.div
         className="absolute inset-0 pointer-events-none overflow-hidden"
         style={{ y: videoY, scale: videoScale }}
@@ -139,16 +199,16 @@ export default function MatchdayCard() {
         </video>
       </motion.div>
 
-      {/* ── Gradient overlay — dark at top & bottom, slightly lifted in centre ── */}
+      {/* ── Gradient overlay — heavier at the bottom for the type ── */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background: `linear-gradient(
             to bottom,
-            rgba(10,10,10,0.92) 0%,
-            rgba(10,10,10,0.60) 40%,
-            rgba(10,10,10,0.60) 60%,
-            rgba(10,10,10,0.92) 100%
+            rgba(10,10,10,0.88) 0%,
+            rgba(10,10,10,0.45) 42%,
+            rgba(10,10,10,0.55) 68%,
+            rgba(10,10,10,0.94) 100%
           )`,
         }}
       />
@@ -190,148 +250,97 @@ export default function MatchdayCard() {
         style={{ opacity: exitDim }}
       />
 
-      {/* ── Programme card ── */}
+      {/* ── Editorial masthead ── */}
       <motion.div
-        className="relative z-10 w-full max-w-3xl mx-4 my-8 min-h-[75vh] flex flex-col"
-        initial="hidden"
-        animate="visible"
-        variants={{ visible: { transition: { staggerChildren: 0.1 } } }}
-        style={{ y: cardY, scale: cardScale, opacity: cardOpacity }}
+        className="relative z-10 flex-1 flex flex-col justify-end px-6 sm:px-12 lg:px-20 pb-10 pt-28"
+        style={{ y: titleY, opacity: titleOpacity }}
       >
-        {/* Single frame */}
-        <div
-          className="border border-[var(--color-gold)] border-opacity-70 flex flex-col flex-1"
-          style={{ background: "rgba(10,10,10,0.60)", backdropFilter: "blur(8px)" }}
-        >
+        {/* Kicker row */}
+        <RevealLine delay={0.15} className="mb-4 sm:mb-6">
+          <p className="font-[var(--font-mono)] text-[10px] sm:text-xs tracking-[0.35em] text-[var(--color-gold)] uppercase">
+            Official Programme · Issue 001 &nbsp;—&nbsp; Matchday · <LiveDate />
+          </p>
+        </RevealLine>
 
-            {/* ── Top header strip ── */}
-            <motion.div
-              className="flex items-center justify-between px-6 py-3 border-b border-[var(--color-gold)] border-opacity-40"
-              variants={fadeUp}
-              custom={0}
-            >
-              <span className="font-[var(--font-mono)] text-[11px] tracking-[0.28em] text-[var(--color-gold)] uppercase">
-                Issue 001 · Volume 1 · Official Programme
-              </span>
-              <span className="font-[var(--font-mono)] text-[11px] tracking-[0.2em] text-[var(--color-text-secondary)] uppercase">
-                2025/26
-              </span>
-            </motion.div>
+        {/* Giant stacked name */}
+        <h1 className="font-[var(--font-display)] font-bold uppercase leading-[0.86] tracking-tight">
+          <RevealLine delay={0.3}>
+            <span className="block text-[var(--color-chalk)] text-[clamp(3.5rem,13vw,11rem)]">
+              Ritesh
+            </span>
+          </RevealLine>
+          <RevealLine delay={0.42}>
+            <span className="block text-stroke-gold text-[clamp(3.5rem,13vw,11rem)]">
+              Chintakindi
+            </span>
+          </RevealLine>
+        </h1>
 
-            {/* ── Live date ── */}
-            <motion.div
-              className="flex items-center justify-center border-b border-[var(--color-gold)] border-opacity-40 py-3"
-              variants={fadeUp}
-              custom={0.18}
-            >
-              <LiveDate />
-            </motion.div>
-
-            {/* ── Main card body ── */}
-            <div className="px-8 sm:px-10 py-8 flex-1 flex flex-col justify-center">
-
-              {/* Name vs Internet */}
-              <motion.div className="text-center mb-7" variants={fadeUp} custom={0.26}>
-                <h1 className="font-[var(--font-display)] text-5xl sm:text-6xl font-bold leading-none tracking-tight text-[var(--color-chalk)] uppercase">
-                  Ritesh Chintakindi
-                </h1>
-                <p className="font-[var(--font-display)] text-base tracking-[0.5em] text-[var(--color-gold)] my-3 uppercase">
-                  — vs —
-                </p>
-                <h2 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold leading-none tracking-tight text-[var(--color-text-secondary)] uppercase">
-                  Unsolved Problems
-                </h2>
-              </motion.div>
-
-              {/* Thin rule */}
-              <motion.div className="h-px bg-[var(--color-gold)] opacity-40 mb-6" variants={fadeUp} custom={0.33} />
-
-              {/* Venue · Kick Off · Role strip */}
-              <motion.div
-                className="grid grid-cols-3 gap-2 mb-6 text-center"
-                variants={fadeUp}
-                custom={0.38}
-              >
-                {[
-                  { label: "Venue", value: "India" },
-                  { label: "Kick Off", value: "Always" },
-                  { label: "Season", value: "2025/26" },
-                ].map(({ label, value }) => (
-                  <div key={label}>
-                    <p className="font-[var(--font-mono)] text-[9px] tracking-[0.2em] text-[var(--color-text-secondary)] uppercase mb-1">
-                      {label}
-                    </p>
-                    <p className="font-[var(--font-body)] text-[var(--color-chalk)] text-sm">
-                      {value}
-                    </p>
-                  </div>
-                ))}
-              </motion.div>
-
-              {/* Thin rule */}
-              <motion.div className="h-px bg-[var(--color-gold)] opacity-40 mb-5" variants={fadeUp} custom={0.43} />
-
-              {/* Professional stack — stays on the card */}
-              <motion.p
-                className="font-[var(--font-mono)] text-[10px] tracking-[0.18em] text-[var(--color-text-secondary)] text-center uppercase mb-8"
-                variants={fadeUp}
-                custom={0.46}
-              >
-                Software Engineer · Machine Learning
-              </motion.p>
-
-              {/* Scroll prompt — more prominent CTA */}
-              <motion.div className="flex justify-center" variants={fadeUp} custom={0.52}>
-                <motion.button
-                  onClick={() => {
-                    const lenis = getLenis();
-                    if (lenis) {
-                      lenis.scrollTo("#squad-sheet", { duration: 1.6 });
-                    } else {
-                      document.getElementById("squad-sheet")?.scrollIntoView({ behavior: "smooth" });
-                    }
-                  }}
-                  className="group cursor-pointer flex flex-col items-center gap-2"
-                  animate={{ y: [0, 7, 0] }}
-                  transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-                >
-                  <span className="font-[var(--font-display)] text-xl tracking-[0.4em] text-[var(--color-gold)] uppercase group-hover:text-[var(--color-amber)] transition-colors">
-                    Kick Off
-                  </span>
-                  <span
-                    className="text-[var(--color-gold)] group-hover:text-[var(--color-amber)] transition-colors"
-                    style={{ fontSize: "1.6rem", lineHeight: 1 }}
-                  >
-                    ↓
-                  </span>
-                </motion.button>
-              </motion.div>
+        {/* VS line + kickoff button on one row */}
+        <div className="flex items-end justify-between gap-6 mt-6 sm:mt-8">
+          <RevealLine delay={0.56}>
+            <div>
+              <p className="font-[var(--font-display)] text-sm sm:text-base tracking-[0.5em] text-[var(--color-gold)] uppercase mb-2">
+                — vs —
+              </p>
+              <p className="font-[var(--font-display)] text-2xl sm:text-4xl font-bold uppercase tracking-tight text-[var(--color-text-secondary)]">
+                Unsolved Problems
+              </p>
+              <p className="font-[var(--font-mono)] text-[10px] tracking-[0.25em] text-[var(--color-text-secondary)] uppercase mt-4 opacity-80">
+                Software Engineer · Machine Learning · Fueled by Football &amp; F1
+              </p>
             </div>
+          </RevealLine>
 
-            {/* ── Bottom footer strip ── */}
-            <motion.div
-              className="flex items-center justify-center border-t border-[var(--color-gold)] border-opacity-40 px-6 py-3"
-              variants={fadeUp}
-              custom={0.58}
-            >
-              <span className="font-[var(--font-mono)] text-[9px] tracking-[0.25em] text-[var(--color-text-secondary)] uppercase">
-                Est. 2026 · Built in Public · Matchday Edition
-              </span>
-            </motion.div>
-
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.9, delay: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            className="shrink-0 hidden sm:block"
+          >
+            <KickoffButton />
+          </motion.div>
         </div>
+      </motion.div>
 
-        {/* Personality context — below the card, outside the frame */}
-        <motion.p
-          className="text-center mt-5 font-[var(--font-mono)] text-[10px] tracking-[0.28em] text-[var(--color-text-secondary)] uppercase"
-          variants={fadeUp}
-          custom={0.65}
-        >
-          Fueled by Football & Formula 1
-        </motion.p>
+      {/* ── Broadcast lower-third strip ── */}
+      <motion.div
+        className="relative z-10 border-t border-[rgba(201,147,58,0.35)]"
+        style={{
+          y: stripY,
+          background: "rgba(10,10,10,0.65)",
+          backdropFilter: "blur(10px)",
+        }}
+        initial={{ opacity: 0, y: 40 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 1, delay: 1.05, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-[rgba(201,147,58,0.18)]">
+          {[
+            { label: "Venue", value: "India" },
+            { label: "Kick Off", value: "Always" },
+            { label: "Season", value: "2025/26" },
+          ].map(({ label, value }) => (
+            <div key={label} className="px-6 py-4">
+              <p className="font-[var(--font-mono)] text-[9px] tracking-[0.25em] text-[var(--color-text-secondary)] uppercase mb-1">
+                {label}
+              </p>
+              <p className="font-[var(--font-display)] text-lg sm:text-xl font-bold uppercase tracking-wide text-[var(--color-chalk)]">
+                {value}
+              </p>
+            </div>
+          ))}
+          <div className="px-6 py-4 flex items-center gap-3">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--color-accent-red)] opacity-70" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[var(--color-accent-red)]" />
+            </span>
+            <span className="font-[var(--font-mono)] text-[10px] tracking-[0.3em] text-[var(--color-chalk)] uppercase">
+              Live · Built in Public
+            </span>
+          </div>
+        </div>
       </motion.div>
     </section>
   );
 }
-
-

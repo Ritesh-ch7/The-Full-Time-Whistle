@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useEffect, RefObject, useState } from "react";
-import { AnimatePresence, motion, MotionValue, useMotionValueEvent, useScroll, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "framer-motion";
 import careerData from "@/data/career.json";
 
 /* ─── Types ──────────────────────────────────────────────────────────── */
@@ -86,7 +86,7 @@ function TunnelHeader() {
       className="absolute top-8 left-4 sm:left-18 z-20 pointer-events-none max-w-xl"
     >
       <p className="text-[11px] tracking-[0.45em] text-[#C9933A] uppercase font-bold mb-2">
-        Career Tunnel Walk
+        04 · Career Tunnel Walk
       </p>
       <h2 className="font-[var(--font-display)] text-4xl sm:text-5xl font-bold text-white uppercase tracking-tight text-left">
         My Career Journey

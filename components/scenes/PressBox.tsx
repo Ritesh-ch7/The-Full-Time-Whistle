@@ -87,10 +87,10 @@ export default async function PressBox() {
         {/* Section header */}
         <div className="mb-14">
           <p className="font-[var(--font-mono)] text-[11px] tracking-[0.4em] uppercase text-[var(--color-gold)] mb-4">
-            Post-Match — The Press Box
+            09 · Post-Match — The Press Box
           </p>
-          <h2 className="font-[var(--font-display)] text-5xl sm:text-7xl font-bold text-[var(--color-chalk)] tracking-tight leading-none mb-4">
-            THE PRESS BOX
+          <h2 className="font-[var(--font-display)] text-5xl sm:text-7xl font-bold text-[var(--color-chalk)] tracking-tight leading-none mb-4 uppercase">
+            The Press <span className="text-stroke-gold">Box</span>
           </h2>
           <div className="h-px bg-[var(--color-gold)] opacity-25 max-w-xs mb-5" />
           <p className="font-[var(--font-body)] text-[var(--color-text-secondary)] text-base max-w-lg leading-relaxed">

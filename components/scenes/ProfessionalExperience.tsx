@@ -46,11 +46,17 @@ export default function ProfessionalExperience() {
           viewport={{ once: true }}
           transition={{ duration: 0.7 }}
         >
-          <p className="font-[var(--font-display)] text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase mb-4">
-            Kickoff
-          </p>
-          <h2 className="font-[var(--font-display)] text-5xl sm:text-6xl font-bold text-[var(--color-chalk)] uppercase tracking-tight leading-none">
-            The Work
+          <div className="flex items-baseline gap-4 mb-4">
+            <span className="font-[var(--font-display)] font-bold text-stroke-gold tracking-tight text-3xl sm:text-4xl">
+              05
+            </span>
+            <p className="font-[var(--font-mono)] text-[10px] sm:text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase">
+              Kickoff
+            </p>
+            <div className="h-px flex-1 bg-[rgba(201,147,58,0.25)]" />
+          </div>
+          <h2 className="font-[var(--font-display)] text-5xl sm:text-7xl font-bold text-[var(--color-chalk)] uppercase tracking-tight leading-none">
+            The <span className="text-stroke-gold">Work</span>
           </h2>
           <p className="font-[var(--font-mono)] text-xs tracking-[0.25em] text-[var(--color-text-secondary)] uppercase mt-4">
             How I Play · Select a position for the full match report

@@ -16,7 +16,7 @@ const fadeUp: Variants = {
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.6, delay: i * 0.07, ease: "easeOut" as const },
+    transition: { duration: 0.6, delay: i * 0.06, ease: "easeOut" as const },
   }),
 };
 
@@ -45,58 +45,62 @@ function StatValue({ stat }: { stat: Stat }) {
     <span ref={ref} className="tabular-nums">
       {display}
       {stat.suffix && (
-        <span className="text-[var(--color-gold)]">{stat.suffix}</span>
+        <span className="text-stroke-gold">{stat.suffix}</span>
       )}
     </span>
   );
 }
 
-function StatBoard({
-  title,
+/* ─── One giant editorial stat cell ─────────────────────────────────────── */
+function StatCell({ stat, index }: { stat: Stat; index: number }) {
+  return (
+    <motion.div
+      className="border-t border-[rgba(201,147,58,0.25)] pt-4 pb-8 pr-4"
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true, margin: "-40px" }}
+      variants={fadeUp}
+      custom={index}
+    >
+      <p className="font-[var(--font-mono)] text-[10px] tracking-[0.25em] text-[var(--color-text-secondary)] uppercase mb-3">
+        {stat.label}
+      </p>
+      <p className="font-[var(--font-display)] text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-[var(--color-chalk)] leading-none">
+        <StatValue stat={stat} />
+      </p>
+    </motion.div>
+  );
+}
+
+function StatGroup({
+  kicker,
   stats,
-  delayOffset = 0,
 }: {
-  title: string;
+  kicker: string;
   stats: Stat[];
-  delayOffset?: number;
 }) {
   return (
-    <div className="flex-1 min-w-[280px]">
+    <div className="mb-14 last:mb-0">
       <motion.p
-        className="font-[var(--font-mono)] text-[11px] tracking-[0.35em] text-[var(--color-gold)] uppercase mb-6 text-center"
+        className="font-[var(--font-mono)] text-[11px] tracking-[0.35em] text-[var(--color-gold)] uppercase mb-6"
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, margin: "-60px" }}
         variants={fadeUp}
-        custom={delayOffset}
+        custom={0}
       >
-        {title}
+        {kicker}
       </motion.p>
-      <div className="border border-[rgba(201,147,58,0.25)] divide-y divide-[rgba(201,147,58,0.15)] bg-[rgba(10,10,10,0.5)] backdrop-blur-sm">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-8">
         {stats.map((stat, i) => (
-          <motion.div
-            key={stat.label}
-            className="flex items-center justify-between px-6 py-4"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: "-40px" }}
-            variants={fadeUp}
-            custom={delayOffset + i}
-          >
-            <span className="font-[var(--font-body)] text-sm text-[var(--color-text-secondary)] uppercase tracking-[0.12em]">
-              {stat.label}
-            </span>
-            <span className="font-[var(--font-display)] text-2xl sm:text-3xl font-bold text-[var(--color-chalk)]">
-              <StatValue stat={stat} />
-            </span>
-          </motion.div>
+          <StatCell key={stat.label} stat={stat} index={i} />
         ))}
       </div>
     </div>
   );
 }
 
-/* ─── Scene 7 — Half Time: The Stats Board ──────────────────────────────── */
+/* ─── Scene — Half Time: The Stats Board ────────────────────────────────── */
 export default function HalfTime() {
   const sectionRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
@@ -110,7 +114,7 @@ export default function HalfTime() {
     <section
       id="half-time"
       ref={sectionRef}
-      className="relative min-h-screen flex flex-col items-center justify-center bg-[var(--color-concrete)] px-6 py-24 overflow-hidden"
+      className="relative min-h-screen bg-[var(--color-concrete)] px-6 sm:px-12 lg:px-20 py-28 overflow-hidden"
     >
       {/* Floodlight sweep — parallax layer */}
       <motion.div
@@ -122,42 +126,27 @@ export default function HalfTime() {
         }}
       />
 
-      <motion.div className="relative z-10 text-center mb-14" style={{ y: headerY }}>
-        <motion.p
-          className="font-[var(--font-display)] text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase mb-4"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          variants={fadeUp}
-          custom={0}
-        >
-          Half Time
-        </motion.p>
-        <motion.h2
-          className="font-[var(--font-display)] text-5xl sm:text-6xl font-bold text-[var(--color-chalk)] uppercase tracking-tight leading-none"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          variants={fadeUp}
-          custom={1}
-        >
-          The Stats Board
-        </motion.h2>
-        <motion.p
-          className="font-[var(--font-mono)] text-xs tracking-[0.25em] text-[var(--color-text-secondary)] uppercase mt-4"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true }}
-          variants={fadeUp}
-          custom={2}
-        >
-          Numbers from both halves of life
-        </motion.p>
-      </motion.div>
+      <div className="relative z-10 max-w-6xl mx-auto">
+        <motion.div className="mb-16" style={{ y: headerY }}>
+          <div className="flex items-baseline gap-4 mb-4">
+            <span className="font-[var(--font-display)] font-bold text-stroke-gold tracking-tight text-3xl sm:text-4xl">
+              07
+            </span>
+            <p className="font-[var(--font-mono)] text-[10px] sm:text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase">
+              Half Time
+            </p>
+            <div className="h-px flex-1 bg-[rgba(201,147,58,0.25)]" />
+          </div>
+          <h2 className="font-[var(--font-display)] text-5xl sm:text-7xl font-bold uppercase tracking-tight leading-none text-[var(--color-chalk)]">
+            The <span className="text-stroke-gold">Stats</span> Board
+          </h2>
+          <p className="font-[var(--font-mono)] text-xs tracking-[0.25em] text-[var(--color-text-secondary)] uppercase mt-4">
+            Numbers from both halves of life
+          </p>
+        </motion.div>
 
-      <div className="relative z-10 w-full max-w-4xl flex flex-col md:flex-row gap-10 md:gap-8">
-        <StatBoard title="On the Pitch" stats={humanStats} delayOffset={1} />
-        <StatBoard title="In the Code" stats={technicalStats} delayOffset={2} />
+        <StatGroup kicker="On the Pitch" stats={humanStats} />
+        <StatGroup kicker="In the Code" stats={technicalStats} />
       </div>
     </section>
   );

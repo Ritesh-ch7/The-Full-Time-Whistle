@@ -300,11 +300,11 @@ export default function SquadSheet() {
         viewport={{ once: true }}
         transition={{ duration: 0.7 }}
       >
-        <p className="font-[var(--font-display)] text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase mb-3">
-          The Squad Sheet
+        <p className="font-[var(--font-mono)] text-[10px] sm:text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase mb-3">
+          03 · The Squad Sheet
         </p>
-        <h2 className="font-[var(--font-display)] text-4xl sm:text-5xl font-bold text-[var(--color-chalk)] uppercase tracking-tight">
-          Starting XI
+        <h2 className="font-[var(--font-display)] text-5xl sm:text-7xl font-bold text-[var(--color-chalk)] uppercase tracking-tight leading-none">
+          Starting <span className="text-stroke-gold">XI</span>
         </h2>
 
         <div className="mt-5 w-full max-w-xs mx-auto">

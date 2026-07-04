@@ -4,6 +4,8 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import SmoothScroll from "@/components/SmoothScroll";
 import MatchClock from "@/components/MatchClock";
+import GrainOverlay from "@/components/ui/GrainOverlay";
+import Cursor from "@/components/ui/Cursor";
 
 const barlowCondensed = Barlow_Condensed({
   variable: "--font-barlow-condensed",
@@ -46,6 +48,8 @@ export default function RootLayout({
         <Navbar />
         <MatchClock />
         {children}
+        <GrainOverlay />
+        <Cursor />
       </body>
     </html>
   );
