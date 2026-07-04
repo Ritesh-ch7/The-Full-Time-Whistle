@@ -15,8 +15,8 @@ export default async function GaffersRoom() {
   const session = token ? await verifyToken(token) : null;
   if (!session) redirect("/gaffers-room/login");
 
-  const initialTasks = getTasksForUser(session.username);
-  const dugoutWorkspace = getWorkspaceForUser(session.username);
+  const initialTasks = await getTasksForUser(session.username);
+  const dugoutWorkspace = await getWorkspaceForUser(session.username);
 
   return (
     <section className="relative min-h-screen bg-[var(--color-pitch)] pt-20 pb-16 px-4 sm:px-8">

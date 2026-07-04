@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { motion, type Variants } from "framer-motion";
+import { useRef, useState } from "react";
+import { motion, useScroll, useTransform, type Variants } from "framer-motion";
 import { projects } from "@/data/projects";
 import ProjectCard from "@/components/ui/ProjectCard";
 
@@ -18,6 +18,12 @@ const fadeUp: Variants = {
 
 export default function Kickoff() {
   const [activeFilter, setActiveFilter] = useState("All");
+  const sectionRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const glowY = useTransform(scrollYProgress, [0, 1], ["-30%", "30%"]);
 
   const filtered =
     activeFilter === "All"
@@ -27,6 +33,7 @@ export default function Kickoff() {
   return (
     <section
       id="halftime"
+      ref={sectionRef}
       className="relative min-h-screen py-24 px-6 overflow-hidden"
     >
       {/* Dramatic light-flood entrance from tunnel darkness */}
@@ -37,10 +44,11 @@ export default function Kickoff() {
             "linear-gradient(to bottom, rgba(12,26,12,0.95) 0%, var(--color-pitch) 15%)",
         }}
       />
-      {/* Top floodlight burst */}
-      <div
+      {/* Top floodlight burst — parallax layer */}
+      <motion.div
         className="absolute top-0 left-0 right-0 h-48 pointer-events-none"
         style={{
+          y: glowY,
           background:
             "radial-gradient(ellipse 80% 100% at 50% 0%, rgba(201,147,58,0.12) 0%, transparent 80%)",
         }}

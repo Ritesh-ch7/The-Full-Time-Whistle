@@ -1,12 +1,12 @@
 "use client";
 
-import { motion, type Variants } from "framer-motion";
+import { useRef } from "react";
+import { motion, useScroll, useTransform, type Variants } from "framer-motion";
 
 const links = [
-  { icon: "📧", label: "your@email.com", href: "mailto:your@email.com" },
-  { icon: "🐙", label: "github.com/yourhandle", href: "https://github.com/yourhandle" },
-  { icon: "💼", label: "linkedin.com/in/yourhandle", href: "https://linkedin.com/in/yourhandle" },
-  { icon: "🐦", label: "@yourhandle", href: "https://twitter.com/yourhandle" },
+  { icon: "📧", label: "riteshchintakindi@gmail.com", href: "mailto:riteshchintakindi@gmail.com" },
+  { icon: "🐙", label: "github.com/Ritesh-ch7", href: "https://github.com/Ritesh-ch7" },
+  { icon: "✍️", label: "medium.com/@riteshchintakindi", href: "https://medium.com/@riteshchintakindi" },
 ];
 
 const fadeUp: Variants = {
@@ -19,21 +19,33 @@ const fadeUp: Variants = {
 };
 
 export default function FinalWhistle() {
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // Parallax: floodlight sweeps down while the scoreboard rises to meet you
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const glowY = useTransform(scrollYProgress, [0, 1], ["-25%", "25%"]);
+  const boardY = useTransform(scrollYProgress, [0, 1], [80, -80]);
+
   return (
     <section
       id="post-match"
+      ref={sectionRef}
       className="relative min-h-screen flex flex-col items-center justify-center bg-[var(--color-pitch)] px-6 py-24 overflow-hidden"
     >
-      {/* Floodlight glow from top */}
-      <div
+      {/* Floodlight glow from top — parallax layer */}
+      <motion.div
         className="absolute inset-0 pointer-events-none"
         style={{
+          y: glowY,
           background:
             "radial-gradient(ellipse 50% 35% at 50% -5%, rgba(201,147,58,0.14) 0%, transparent 70%)",
         }}
       />
 
-      <div className="relative z-10 w-full max-w-3xl text-center">
+      <motion.div className="relative z-10 w-full max-w-3xl text-center" style={{ y: boardY }}>
         {/* Full time badge */}
         <motion.p
           className="font-[var(--font-display)] text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase mb-8"
@@ -58,7 +70,7 @@ export default function FinalWhistle() {
           <div className="font-[var(--font-display)] text-4xl sm:text-6xl lg:text-7xl font-bold text-[var(--color-gold)] tracking-tight leading-none flex items-center justify-center gap-4 sm:gap-8 flex-wrap">
             <span className="text-[var(--color-text-secondary)]">YOU</span>
             <span className="text-[var(--color-chalk)]">0 — 1</span>
-            <span className="text-[var(--color-chalk)]">Your Name</span>
+            <span className="text-[var(--color-chalk)]">Ritesh</span>
           </div>
         </motion.div>
 
@@ -124,9 +136,9 @@ export default function FinalWhistle() {
           variants={fadeUp}
           custom={8}
         >
-          © Your Name · Built with Next.js · Deployed on Vercel
+          © Ritesh Chintakindi · Built with Next.js · Deployed on Vercel
         </motion.p>
-      </div>
+      </motion.div>
     </section>
   );
 }

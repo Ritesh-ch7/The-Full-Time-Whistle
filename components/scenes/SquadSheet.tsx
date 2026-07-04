@@ -1,7 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
+import { useRef, useState } from "react";
+import {
+  motion,
+  AnimatePresence,
+  LayoutGroup,
+  useScroll,
+  useTransform,
+} from "framer-motion";
 
 interface Player {
   number: number;
@@ -245,19 +251,30 @@ function PlayerCard({ player }: { player: Player }) {
 
 export default function SquadSheet() {
   const [selectedFormation, setSelectedFormation] = useState<FormationKey>("4-3-3");
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // Parallax: the pitch markings glide slower than the players above them
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const pitchY = useTransform(scrollYProgress, [0, 1], ["-12%", "12%"]);
+  const pitchScale = useTransform(scrollYProgress, [0, 0.5, 1], [1.15, 1.02, 1.15]);
 
   return (
     <section
       id="squad-sheet"
+      ref={sectionRef}
       className="relative min-h-screen flex flex-col items-center justify-center overflow-hidden py-20 px-6"
       style={{ background: "var(--color-pitch)" }}
     >
-      {/* Pitch SVG markings */}
-      <svg
+      {/* Pitch SVG markings — parallax layer */}
+      <motion.svg
         className="absolute inset-0 w-full h-full opacity-10 pointer-events-none"
         viewBox="0 0 800 600"
         preserveAspectRatio="xMidYMid slice"
         xmlns="http://www.w3.org/2000/svg"
+        style={{ y: pitchY, scale: pitchScale }}
       >
         
         {/* Outer pitch border */}
@@ -273,7 +290,7 @@ export default function SquadSheet() {
         <rect x="230" y="450" width="340" height="120" fill="none" stroke="#C9933A" strokeWidth="1.5" />
         {/* Cannon watermark in centre circle — faint */}
         <text x="400" y="310" textAnchor="middle" fill="#C9933A" fontSize="40" opacity="0.15" fontWeight="bold">⚙</text>
-      </svg>
+      </motion.svg>
 
       {/* Section header */}
       <motion.div

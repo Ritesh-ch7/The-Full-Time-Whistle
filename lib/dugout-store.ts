@@ -1,14 +1,10 @@
 /**
- * Simple file-based store for the Dugout note-taking pad.
- * Each user gets a workspace containing multiple pages in
- * data/dugout.json as { [username]: DugoutWorkspace }.
- *
- * NOTE: File writes don't persist on serverless platforms (e.g. Vercel).
- * Swap readStore / writeStore for a real DB adapter when deploying there.
+ * MySQL-backed store for the Dugout note-taking pad.
  */
 
-import fs from "fs";
-import path from "path";
+import { type RowDataPacket } from "mysql2";
+import { execute, queryRows } from "@/lib/db";
+import { getUserIdByUsername } from "@/lib/users-store";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -26,7 +22,7 @@ export interface Block {
   id: string;
   type: BlockType;
   content: string;
-  checked?: boolean; // only for checklist blocks
+  checked?: boolean;
 }
 
 export interface DugoutPage {
@@ -42,30 +38,21 @@ export interface DugoutWorkspace {
   activePageId: string;
 }
 
-type Store = Record<string, DugoutWorkspace>;
 const UNTITLED_TITLE = "Untitled page";
 
-// ── Persistence ──────────────────────────────────────────────────────────────
-
-const STORE_PATH = path.join(process.cwd(), "data", "dugout.json");
-
-function readStore(): Store {
-  try {
-    if (!fs.existsSync(STORE_PATH)) return {};
-    const raw = JSON.parse(fs.readFileSync(STORE_PATH, "utf-8")) as unknown;
-    return normaliseStore(raw);
-  } catch {
-    return {};
-  }
+interface DugoutPageRow extends RowDataPacket {
+  id: string;
+  title: string;
+  blocksJson: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
-function writeStore(store: Store): void {
-  const dir = path.dirname(STORE_PATH);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), "utf-8");
+interface WorkspaceRow extends RowDataPacket {
+  activePageId: string | null;
 }
 
-// ── Normalisation / migration helpers ───────────────────────────────────────
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -75,7 +62,7 @@ function makeDefaultBlock(): Block {
   return { id: crypto.randomUUID(), type: "text", content: "" };
 }
 
-function makeBlankPage(title = "Untitled page"): DugoutPage {
+function makeBlankPage(title = UNTITLED_TITLE): DugoutPage {
   const now = nowIso();
   return {
     id: crypto.randomUUID(),
@@ -84,14 +71,6 @@ function makeBlankPage(title = "Untitled page"): DugoutPage {
     createdAt: now,
     updatedAt: now,
   };
-}
-
-function isUntitledTitle(title: string): boolean {
-  return title.trim().toLowerCase() === UNTITLED_TITLE.toLowerCase();
-}
-
-function sortPagesByCreatedAtDesc(pages: DugoutPage[]): DugoutPage[] {
-  return [...pages].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 function isBlockType(value: unknown): value is BlockType {
@@ -128,201 +107,301 @@ function normaliseBlocks(rawBlocks: unknown): Block[] {
 }
 
 function deriveTitle(blocks: Block[]): string {
-  const heading = blocks.find((block) =>
-    (block.type === "heading1" || block.type === "heading2") && block.content.trim().length > 0
+  const heading = blocks.find(
+    (block) =>
+      (block.type === "heading1" || block.type === "heading2") && block.content.trim().length > 0
   );
   if (heading) return heading.content.trim().slice(0, 80);
 
   const firstText = blocks.find((block) => block.content.trim().length > 0);
   if (firstText) return firstText.content.trim().slice(0, 80);
 
-  return "Untitled page";
+  return UNTITLED_TITLE;
 }
 
-function normalisePage(rawPage: unknown): DugoutPage {
-  const raw = rawPage as Partial<DugoutPage>;
-  const blocks = normaliseBlocks(raw.blocks);
-  const now = nowIso();
-  const rawTitle = typeof raw.title === "string" ? raw.title.trim() : "";
-  const derived = deriveTitle(blocks);
+function isUntitledTitle(title: string): boolean {
+  return title.trim().toLowerCase() === UNTITLED_TITLE.toLowerCase();
+}
+
+function sortPagesByCreatedAtDesc(pages: DugoutPage[]): DugoutPage[] {
+  return [...pages].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+function serialiseBlocks(blocks: Block[]): string {
+  return JSON.stringify(normaliseBlocks(blocks));
+}
+
+function parseBlocks(raw: string): Block[] {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return normaliseBlocks(parsed);
+  } catch {
+    return [makeDefaultBlock()];
+  }
+}
+
+function rowToPage(row: DugoutPageRow): DugoutPage {
+  const blocks = parseBlocks(row.blocksJson);
+  const trimmedTitle = row.title?.trim() ?? "";
 
   return {
-    id: typeof raw.id === "string" ? raw.id : crypto.randomUUID(),
-    title:
-      rawTitle.length > 0 && !isUntitledTitle(rawTitle)
-        ? rawTitle.slice(0, 120)
-        : derived,
+    id: row.id,
+    title: trimmedTitle.length > 0 ? trimmedTitle.slice(0, 120) : deriveTitle(blocks),
     blocks,
-    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : now,
-    updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : now,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
   };
 }
 
-function normaliseWorkspace(rawWorkspace: unknown): DugoutWorkspace {
-  const raw = rawWorkspace as {
-    pages?: unknown;
-    activePageId?: unknown;
-    blocks?: unknown;
-    updatedAt?: unknown;
-  };
+function trimTitle(title: string | undefined): string {
+  if (typeof title !== "string") return "";
+  return title.trim().slice(0, 120);
+}
 
-  // Legacy shape: { blocks, updatedAt }
-  if (Array.isArray(raw.blocks)) {
-    const blocks = normaliseBlocks(raw.blocks);
-    const page = normalisePage({
-      id: crypto.randomUUID(),
-      title: deriveTitle(blocks),
-      blocks,
-      createdAt: typeof raw.updatedAt === "string" ? raw.updatedAt : nowIso(),
-      updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : nowIso(),
-    });
-    return { pages: [page], activePageId: page.id };
-  }
+async function getPagesForUserId(userId: string): Promise<DugoutPage[]> {
+  const rows = await queryRows<DugoutPageRow>(
+    `
+      SELECT
+        id,
+        title,
+        blocks_json AS blocksJson,
+        created_at AS createdAt,
+        updated_at AS updatedAt
+      FROM dugout_pages
+      WHERE user_id = ?
+      ORDER BY created_at DESC
+    `,
+    [userId]
+  );
 
-  const pages = Array.isArray(raw.pages)
-    ? sortPagesByCreatedAtDesc(raw.pages.map((page) => normalisePage(page)))
-    : [];
+  return rows.map(rowToPage);
+}
+
+async function getWorkspaceActivePageId(userId: string): Promise<string | null> {
+  const rows = await queryRows<WorkspaceRow>(
+    `
+      SELECT active_page_id AS activePageId
+      FROM dugout_workspaces
+      WHERE user_id = ?
+      LIMIT 1
+    `,
+    [userId]
+  );
+
+  return rows[0]?.activePageId ?? null;
+}
+
+async function upsertWorkspace(userId: string, activePageId: string): Promise<void> {
+  await execute(
+    `
+      INSERT INTO dugout_workspaces (user_id, active_page_id, updated_at)
+      VALUES (?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        active_page_id = VALUES(active_page_id),
+        updated_at = VALUES(updated_at)
+    `,
+    [userId, activePageId, nowIso()]
+  );
+}
+
+async function insertPage(userId: string, page: DugoutPage): Promise<void> {
+  await execute(
+    `
+      INSERT INTO dugout_pages (id, user_id, title, blocks_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `,
+    [page.id, userId, page.title, serialiseBlocks(page.blocks), page.createdAt, page.updatedAt]
+  );
+}
+
+async function getPageById(userId: string, pageId: string): Promise<DugoutPage | null> {
+  const rows = await queryRows<DugoutPageRow>(
+    `
+      SELECT
+        id,
+        title,
+        blocks_json AS blocksJson,
+        created_at AS createdAt,
+        updated_at AS updatedAt
+      FROM dugout_pages
+      WHERE user_id = ? AND id = ?
+      LIMIT 1
+    `,
+    [userId, pageId]
+  );
+
+  return rows[0] ? rowToPage(rows[0]) : null;
+}
+
+async function ensureWorkspace(userId: string): Promise<DugoutWorkspace> {
+  let pages = await getPagesForUserId(userId);
 
   if (pages.length === 0) {
-    const page = makeBlankPage();
-    return { pages: [page], activePageId: page.id };
+    const blank = makeBlankPage();
+    await insertPage(userId, blank);
+    await upsertWorkspace(userId, blank.id);
+    return { pages: [blank], activePageId: blank.id };
   }
 
-  const activeCandidate = typeof raw.activePageId === "string" ? raw.activePageId : "";
-  const activePageId = pages.some((page) => page.id === activeCandidate) ? activeCandidate : pages[0].id;
+  let activePageId = await getWorkspaceActivePageId(userId);
+  if (!activePageId || !pages.some((page) => page.id === activePageId)) {
+    activePageId = pages[0].id;
+    await upsertWorkspace(userId, activePageId);
+  }
 
+  pages = sortPagesByCreatedAtDesc(pages);
   return { pages, activePageId };
-}
-
-function normaliseStore(rawStore: unknown): Store {
-  if (!rawStore || typeof rawStore !== "object") return {};
-
-  const entries = Object.entries(rawStore as Record<string, unknown>).map(([username, rawWorkspace]) => [
-    username,
-    normaliseWorkspace(rawWorkspace),
-  ] as const);
-
-  return Object.fromEntries(entries);
-}
-
-function getWorkspaceFromStore(store: Store, username: string): DugoutWorkspace {
-  return store[username] ?? normaliseWorkspace({});
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
 
-/** Return the full Dugout workspace for a user. */
-export function getWorkspaceForUser(username: string): DugoutWorkspace {
-  const store = readStore();
-  return getWorkspaceFromStore(store, username);
+export async function getWorkspaceForUser(username: string): Promise<DugoutWorkspace> {
+  const userId = await getUserIdByUsername(username);
+  if (!userId) {
+    const blank = makeBlankPage();
+    return { pages: [blank], activePageId: blank.id };
+  }
+
+  return ensureWorkspace(userId);
 }
 
-/** Create and persist a new page for a user, and set it active. */
-export function createPageForUser(username: string, title = "Untitled page"): DugoutPage {
-  const store = readStore();
-  const workspace = getWorkspaceFromStore(store, username);
+export async function createPageForUser(
+  username: string,
+  title = UNTITLED_TITLE
+): Promise<DugoutPage> {
+  const userId = await getUserIdByUsername(username);
+  const pageTitle = trimTitle(title) || UNTITLED_TITLE;
+  const page = makeBlankPage(pageTitle);
 
-  const page = makeBlankPage(title.trim().length > 0 ? title.trim().slice(0, 120) : "Untitled page");
-  workspace.pages = [page, ...workspace.pages];
-  workspace.activePageId = page.id;
+  if (!userId) {
+    return page;
+  }
 
-  store[username] = workspace;
-  writeStore(store);
+  await insertPage(userId, page);
+  await upsertWorkspace(userId, page.id);
   return page;
 }
 
-/** Update active page selection. */
-export function setActivePageForUser(username: string, pageId: string): DugoutWorkspace {
-  const store = readStore();
-  const workspace = getWorkspaceFromStore(store, username);
-  const exists = workspace.pages.some((page) => page.id === pageId);
-  if (!exists) return workspace;
+export async function setActivePageForUser(
+  username: string,
+  pageId: string
+): Promise<DugoutWorkspace> {
+  const userId = await getUserIdByUsername(username);
+  if (!userId) {
+    const blank = makeBlankPage();
+    return { pages: [blank], activePageId: blank.id };
+  }
 
-  workspace.activePageId = pageId;
+  const page = await getPageById(userId, pageId);
+  if (!page) {
+    return ensureWorkspace(userId);
+  }
 
-  store[username] = workspace;
-  writeStore(store);
-  return workspace;
+  await upsertWorkspace(userId, page.id);
+  return ensureWorkspace(userId);
 }
 
-/** Overwrite one page for a user. */
-export function savePageForUser(
+export async function savePageForUser(
   username: string,
   pageId: string,
   blocks: Block[],
   title?: string
-): DugoutPage {
-  const store = readStore();
-  const workspace = getWorkspaceFromStore(store, username);
-  const now = nowIso();
+): Promise<DugoutPage> {
+  const userId = await getUserIdByUsername(username);
   const normalisedBlocks = normaliseBlocks(blocks);
-  const titleFromPayload = typeof title === "string" ? title.trim() : "";
+  const titleFromPayload = trimTitle(title);
+  const derived = deriveTitle(normalisedBlocks);
+  const now = nowIso();
 
-  const idx = workspace.pages.findIndex((page) => page.id === pageId);
-  if (idx === -1) {
-    const derived = deriveTitle(normalisedBlocks);
+  if (!userId) {
+    return {
+      id: pageId,
+      title: titleFromPayload || derived,
+      blocks: normalisedBlocks,
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
+  const existing = await getPageById(userId, pageId);
+
+  if (!existing) {
     const created: DugoutPage = {
       id: pageId,
       title:
         titleFromPayload.length > 0 && !isUntitledTitle(titleFromPayload)
-          ? titleFromPayload.slice(0, 120)
+          ? titleFromPayload
           : derived,
       blocks: normalisedBlocks,
       createdAt: now,
       updatedAt: now,
     };
-    workspace.pages = sortPagesByCreatedAtDesc([created, ...workspace.pages]);
-    workspace.activePageId = created.id;
-    store[username] = workspace;
-    writeStore(store);
+
+    await insertPage(userId, created);
+    await upsertWorkspace(userId, created.id);
     return created;
   }
 
-  const existing = workspace.pages[idx];
-  const derived = deriveTitle(normalisedBlocks);
-  const updated: DugoutPage = {
+  const updatedTitle =
+    titleFromPayload.length > 0 && !isUntitledTitle(titleFromPayload)
+      ? titleFromPayload
+      : isUntitledTitle(existing.title)
+        ? derived
+        : existing.title;
+
+  await execute(
+    `
+      UPDATE dugout_pages
+      SET title = ?, blocks_json = ?, updated_at = ?
+      WHERE user_id = ? AND id = ?
+    `,
+    [updatedTitle, serialiseBlocks(normalisedBlocks), now, userId, pageId]
+  );
+
+  await upsertWorkspace(userId, pageId);
+
+  return {
     ...existing,
-    title:
-      titleFromPayload.length > 0 && !isUntitledTitle(titleFromPayload)
-        ? titleFromPayload.slice(0, 120)
-        : isUntitledTitle(existing.title)
-          ? derived
-          : existing.title,
+    title: updatedTitle,
     blocks: normalisedBlocks,
     updatedAt: now,
   };
-
-  workspace.pages[idx] = updated;
-  workspace.activePageId = updated.id;
-  workspace.pages = sortPagesByCreatedAtDesc(workspace.pages);
-
-  store[username] = workspace;
-  writeStore(store);
-  return updated;
 }
 
-/** Delete one page for a user and keep a valid active page selected. */
-export function deletePageForUser(username: string, pageId: string): DugoutWorkspace | null {
-  const store = readStore();
-  const workspace = getWorkspaceFromStore(store, username);
-  const idx = workspace.pages.findIndex((page) => page.id === pageId);
+export async function deletePageForUser(
+  username: string,
+  pageId: string
+): Promise<DugoutWorkspace | null> {
+  const userId = await getUserIdByUsername(username);
+  if (!userId) return null;
 
-  if (idx === -1) return null;
+  const page = await getPageById(userId, pageId);
+  if (!page) return null;
 
-  const remainingPages = workspace.pages.filter((page) => page.id !== pageId);
-  if (remainingPages.length === 0) {
-    const page = makeBlankPage();
-    workspace.pages = [page];
-    workspace.activePageId = page.id;
-  } else {
-    workspace.pages = remainingPages;
-    if (workspace.activePageId === pageId) {
-      workspace.activePageId = remainingPages[0].id;
-    }
+  await execute(
+    `
+      DELETE FROM dugout_pages
+      WHERE user_id = ? AND id = ?
+    `,
+    [userId, pageId]
+  );
+
+  let pages = await getPagesForUserId(userId);
+
+  if (pages.length === 0) {
+    const blank = makeBlankPage();
+    await insertPage(userId, blank);
+    await upsertWorkspace(userId, blank.id);
+    return { pages: [blank], activePageId: blank.id };
   }
 
-  store[username] = workspace;
-  writeStore(store);
-  return workspace;
-}
+  pages = sortPagesByCreatedAtDesc(pages);
 
+  let activePageId = await getWorkspaceActivePageId(userId);
+  if (!activePageId || activePageId === pageId || !pages.some((p) => p.id === activePageId)) {
+    activePageId = pages[0].id;
+    await upsertWorkspace(userId, activePageId);
+  }
+
+  return { pages, activePageId };
+}

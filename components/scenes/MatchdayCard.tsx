@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useRef, useCallback } from "react";
-import { motion, type Variants } from "framer-motion";
+import { motion, useScroll, useTransform, type Variants } from "framer-motion";
+import { getLenis } from "@/components/SmoothScroll";
 
 // ─── Seeded particle config (generated once on mount, avoids hydration mismatch)
 interface ParticleConfig {
@@ -80,6 +81,19 @@ export default function MatchdayCard() {
   const sectionRef = useRef<HTMLElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);   // direct DOM ref — no re-renders
 
+  // Scroll-linked parallax: progress 0 → 1 as the hero scrolls out of view.
+  // The video drifts slower than the page (depth), the card lifts away faster.
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start start", "end start"],
+  });
+  const videoY = useTransform(scrollYProgress, [0, 1], ["0%", "28%"]);
+  const videoScale = useTransform(scrollYProgress, [0, 1], [1.05, 1.22]);
+  const cardY = useTransform(scrollYProgress, [0, 1], [0, -160]);
+  const cardScale = useTransform(scrollYProgress, [0, 1], [1, 0.94]);
+  const cardOpacity = useTransform(scrollYProgress, [0, 0.65], [1, 0]);
+  const exitDim = useTransform(scrollYProgress, [0.25, 1], [0, 0.85]);
+
   // Bypass React state entirely: mutate the glow element's style directly
   const handleMouseMove = useCallback((e: MouseEvent) => {
     if (!sectionRef.current || !glowRef.current) return;
@@ -104,7 +118,12 @@ export default function MatchdayCard() {
       className="relative min-h-screen flex items-center justify-center overflow-hidden bg-[var(--color-pitch)]"
     >
       {/* ── Full-section background video — blurred, darkened, cinematic ── */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+      {/* Parallax: drifts down & zooms slightly as you scroll past, so the
+          foreground card appears to float above it */}
+      <motion.div
+        className="absolute inset-0 pointer-events-none overflow-hidden"
+        style={{ y: videoY, scale: videoScale }}
+      >
         <video
           className="w-full h-full object-cover object-center"
           autoPlay
@@ -113,12 +132,12 @@ export default function MatchdayCard() {
           playsInline
           preload="auto"
           poster="/image copy.png"
-          style={{ opacity: 0.88, filter: "blur(2px)", transform: "scale(1.05)" }}
+          style={{ opacity: 0.88, filter: "blur(2px)" }}
           aria-hidden="true"
         >
           <source src="/stadium.mp4" type="video/mp4" />
         </video>
-      </div>
+      </motion.div>
 
       {/* ── Gradient overlay — dark at top & bottom, slightly lifted in centre ── */}
       <div
@@ -165,12 +184,19 @@ export default function MatchdayCard() {
         ))}
       </div>
 
+      {/* ── Exit dim — darkens the whole scene as you scroll into the tunnel ── */}
+      <motion.div
+        className="absolute inset-0 pointer-events-none z-20 bg-black"
+        style={{ opacity: exitDim }}
+      />
+
       {/* ── Programme card ── */}
       <motion.div
         className="relative z-10 w-full max-w-3xl mx-4 my-8 min-h-[75vh] flex flex-col"
         initial="hidden"
         animate="visible"
         variants={{ visible: { transition: { staggerChildren: 0.1 } } }}
+        style={{ y: cardY, scale: cardScale, opacity: cardOpacity }}
       >
         {/* Single frame */}
         <div
@@ -257,9 +283,14 @@ export default function MatchdayCard() {
               {/* Scroll prompt — more prominent CTA */}
               <motion.div className="flex justify-center" variants={fadeUp} custom={0.52}>
                 <motion.button
-                  onClick={() =>
-                    document.getElementById("squad-sheet")?.scrollIntoView({ behavior: "smooth" })
-                  }
+                  onClick={() => {
+                    const lenis = getLenis();
+                    if (lenis) {
+                      lenis.scrollTo("#squad-sheet", { duration: 1.6 });
+                    } else {
+                      document.getElementById("squad-sheet")?.scrollIntoView({ behavior: "smooth" });
+                    }
+                  }}
                   className="group cursor-pointer flex flex-col items-center gap-2"
                   animate={{ y: [0, 7, 0] }}
                   transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}

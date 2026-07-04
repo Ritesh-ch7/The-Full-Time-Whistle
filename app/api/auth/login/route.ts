@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing credentials." }, { status: 400 });
   }
 
-  const user = findByUsername(username);
+  const user = await findByUsername(username);
   const valid = user ? await verifyPassword(password, user.passwordHash) : false;
 
   // Constant-time-ish: always run verifyPassword to avoid timing attacks
