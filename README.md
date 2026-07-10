@@ -20,6 +20,23 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## MySQL Setup
+
+This project now stores Gaffer's Room user data (auth, tactics, and dugout) in MySQL.
+
+1. Create a MySQL database (for example `matchday_portfolio`).
+2. Copy `.env.local.example` to `.env.local`.
+3. Fill in all `MYSQL_*` variables and `JWT_SECRET`.
+4. Start the app with `npm run dev`.
+
+Tables are created automatically at runtime on first database access.
+
+If you already have data in `data/users.json`, `data/tactics.json`, or `data/dugout.json`, run this once:
+
+```bash
+npm run migrate:mysql
+```
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

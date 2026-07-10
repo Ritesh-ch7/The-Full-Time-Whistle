@@ -1,14 +1,10 @@
 /**
- * Simple file-based user store.
- * Users are persisted in data/users.json as an array of User objects.
- *
- * NOTE: file writes don't survive on serverless platforms (e.g. Vercel).
- * Swap readStore / writeStore for a real DB adapter when deploying there.
+ * MySQL-backed user store.
  */
 
-import fs from "fs";
-import path from "path";
 import bcrypt from "bcryptjs";
+import { type RowDataPacket } from "mysql2";
+import { execute, queryRows } from "@/lib/db";
 
 export interface User {
   id: string;
@@ -17,44 +13,87 @@ export interface User {
   createdAt: string;
 }
 
-const STORE_PATH = path.join(process.cwd(), "data", "users.json");
 const SALT_ROUNDS = 12;
 
-function readStore(): User[] {
-  try {
-    if (!fs.existsSync(STORE_PATH)) return [];
-    return JSON.parse(fs.readFileSync(STORE_PATH, "utf-8")) as User[];
-  } catch {
-    return [];
-  }
+interface UserRow extends RowDataPacket {
+  id: string;
+  username: string;
+  passwordHash: string;
+  createdAt: string;
 }
 
-function writeStore(users: User[]): void {
-  fs.writeFileSync(STORE_PATH, JSON.stringify(users, null, 2), "utf-8");
+interface UserIdRow extends RowDataPacket {
+  id: string;
+}
+
+function toUser(row: UserRow): User {
+  return {
+    id: row.id,
+    username: row.username,
+    passwordHash: row.passwordHash,
+    createdAt: row.createdAt,
+  };
 }
 
 /** Find a user by username (case-insensitive). */
-export function findByUsername(username: string): User | null {
-  const users = readStore();
-  return users.find((u) => u.username.toLowerCase() === username.toLowerCase()) ?? null;
+export async function findByUsername(username: string): Promise<User | null> {
+  const rows = await queryRows<UserRow>(
+    `
+      SELECT
+        id,
+        username,
+        password_hash AS passwordHash,
+        created_at AS createdAt
+      FROM users
+      WHERE LOWER(username) = LOWER(?)
+      LIMIT 1
+    `,
+    [username]
+  );
+
+  return rows[0] ? toUser(rows[0]) : null;
+}
+
+/** Get the user ID for a username. */
+export async function getUserIdByUsername(username: string): Promise<string | null> {
+  const rows = await queryRows<UserIdRow>(
+    `
+      SELECT id
+      FROM users
+      WHERE LOWER(username) = LOWER(?)
+      LIMIT 1
+    `,
+    [username]
+  );
+
+  return rows[0]?.id ?? null;
 }
 
 /** Create a new user. Returns null if the username is already taken. */
 export async function createUser(username: string, plainPassword: string): Promise<User | null> {
-  const users = readStore();
-  const exists = users.some((u) => u.username.toLowerCase() === username.toLowerCase());
-  if (exists) return null;
-
+  const id = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
   const passwordHash = await bcrypt.hash(plainPassword, SALT_ROUNDS);
-  const user: User = {
-    id: crypto.randomUUID(),
-    username,
-    passwordHash,
-    createdAt: new Date().toISOString(),
-  };
 
-  writeStore([...users, user]);
-  return user;
+  try {
+    await execute(
+      `
+        INSERT INTO users (id, username, password_hash, created_at)
+        VALUES (?, ?, ?, ?)
+      `,
+      [id, username, passwordHash, createdAt]
+    );
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error) {
+      const maybeCode = (error as { code?: string }).code;
+      if (maybeCode === "ER_DUP_ENTRY") {
+        return null;
+      }
+    }
+    throw error;
+  }
+
+  return { id, username, passwordHash, createdAt };
 }
 
 /** Verify a plain password against a stored hash. */

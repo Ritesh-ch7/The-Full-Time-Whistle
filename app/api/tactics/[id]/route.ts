@@ -16,7 +16,7 @@ export async function PATCH(
   if (typeof body.text === "string") patch.text = body.text;
   if ([1, 2, 3, 4].includes(body.quadrant)) patch.quadrant = body.quadrant;
 
-  const updated = updateTask(session.username, id, patch);
+  const updated = await updateTask(session.username, id, patch);
   if (!updated) return NextResponse.json({ error: "Task not found" }, { status: 404 });
 
   return NextResponse.json(updated);
@@ -30,7 +30,7 @@ export async function DELETE(
   if (!session) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
 
   const { id } = await params;
-  const deleted = deleteTask(session.username, id);
+  const deleted = await deleteTask(session.username, id);
   if (!deleted) return NextResponse.json({ error: "Task not found" }, { status: 404 });
 
   return NextResponse.json({ ok: true });

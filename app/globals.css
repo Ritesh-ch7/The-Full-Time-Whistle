@@ -22,6 +22,7 @@
   --color-accent-red:      #B22222;
   --color-accent-gold:     #D4A843;
   --color-grass-line:      #1E3A1E;
+  --color-f1-red:          #E10600;  /* Start lights, race-control accents */
 }
 
 /* ─── Tailwind v4 Theme Tokens ────────────────────────────────────────────── */
@@ -37,6 +38,7 @@
   --color-accent-red:      var(--color-accent-red);
   --color-accent-gold:     var(--color-accent-gold);
   --color-grass-line:      var(--color-grass-line);
+  --color-f1-red:          var(--color-f1-red);
   --color-text-primary:    var(--color-text-primary);
   --color-text-secondary:  var(--color-text-secondary);
   --color-text-dark:       var(--color-text-dark);
@@ -49,7 +51,22 @@
 
 /* ─── Base Styles ─────────────────────────────────────────────────────────── */
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: smooth; /* fallback when Lenis is off (reduced motion) */
+}
+
+/* Lenis smooth scrolling (https://lenis.darkroom.engineering) */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
 }
 
 body {
@@ -58,6 +75,72 @@ body {
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─── Editorial display utilities ─────────────────────────────────────────── */
+/* Hollow display type — gold stroke, transparent fill */
+.text-stroke-gold {
+  -webkit-text-stroke: 1.5px var(--color-gold);
+  color: transparent;
+}
+.text-stroke-chalk {
+  -webkit-text-stroke: 1.5px rgba(240, 237, 230, 0.85);
+  color: transparent;
+}
+.text-stroke-red {
+  -webkit-text-stroke: 1.5px #e10600;
+  color: transparent;
+}
+@media (min-width: 640px) {
+  .text-stroke-gold  { -webkit-text-stroke-width: 2px; }
+  .text-stroke-chalk { -webkit-text-stroke-width: 2px; }
+  .text-stroke-red   { -webkit-text-stroke-width: 2px; }
+}
+
+/* ─── Film grain overlay ──────────────────────────────────────────────────── */
+@keyframes grain-shift {
+  0%, 100% { transform: translate(0, 0); }
+  20%      { transform: translate(-4%, 3%); }
+  40%      { transform: translate(3%, -5%); }
+  60%      { transform: translate(-3%, -2%); }
+  80%      { transform: translate(4%, 4%); }
+}
+.grain {
+  position: fixed;
+  inset: -10%;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain-shift 0.9s steps(5) infinite;
+}
+
+/* ─── Marquee strip ───────────────────────────────────────────────────────── */
+@keyframes marquee-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll var(--marquee-duration, 28s) linear infinite;
+}
+.marquee-track.reverse {
+  animation-direction: reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grain { animation: none; }
+  .marquee-track { animation-duration: 120s; }
+}
+
+/* ─── HUD channel-flip flicker (navbar label, match clock) ────────────────── */
+@keyframes hud-flip {
+  0%   { opacity: 0; transform: translateY(3px); }
+  30%  { opacity: 1; }
+  45%  { opacity: 0.2; }
+  60%  { opacity: 1; transform: translateY(0); }
+  100% { opacity: 1; }
 }
 
 /* ─── Utility: Tunnel vignette ────────────────────────────────────────────── */

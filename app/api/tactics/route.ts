@@ -6,7 +6,7 @@ export async function GET(req: NextRequest) {
   const session = await getSession(req);
   if (!session) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
 
-  const tasks = getTasksForUser(session.username);
+  const tasks = await getTasksForUser(session.username);
   return NextResponse.json(tasks);
 }
 
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
-  const task = createTask(session.username, text, quadrant);
+  const task = await createTask(session.username, text, quadrant);
   return NextResponse.json(task, { status: 201 });
 }
 

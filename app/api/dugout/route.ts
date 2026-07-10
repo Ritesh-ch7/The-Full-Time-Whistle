@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const session = await getSession(req);
   if (!session) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
 
-  const workspace = getWorkspaceForUser(session.username);
+  const workspace = await getWorkspaceForUser(session.username);
   return NextResponse.json(workspace);
 }
 
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}));
   const title = typeof body?.title === "string" ? body.title : "Untitled page";
-  const page = createPageForUser(session.username, title);
+  const page = await createPageForUser(session.username, title);
 
   return NextResponse.json({ page });
 }
@@ -42,7 +42,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Invalid payload: activePageId is required" }, { status: 400 });
   }
 
-  const workspace = setActivePageForUser(session.username, activePageId);
+  const workspace = await setActivePageForUser(session.username, activePageId);
   return NextResponse.json(workspace);
 }
 
@@ -64,7 +64,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Invalid payload: blocks must be an array" }, { status: 400 });
   }
 
-  const page = savePageForUser(session.username, pageId, blocks, title);
+  const page = await savePageForUser(session.username, pageId, blocks, title);
   return NextResponse.json({ page });
 }
 
@@ -80,7 +80,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Invalid payload: pageId is required" }, { status: 400 });
   }
 
-  const workspace = deletePageForUser(session.username, pageId);
+  const workspace = await deletePageForUser(session.username, pageId);
   if (!workspace) {
     return NextResponse.json({ error: "Page not found" }, { status: 404 });
   }
