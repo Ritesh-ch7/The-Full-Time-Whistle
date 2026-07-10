@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { motion, useScroll, useTransform, type Variants } from "framer-motion";
 import Marquee from "@/components/ui/Marquee";
+import StartLights from "@/components/ui/StartLights";
 
 const links = [
   { label: "GitHub", value: "github.com/Ritesh-ch7", href: "https://github.com/Ritesh-ch7" },
@@ -34,7 +35,7 @@ export default function FinalWhistle() {
     <section
       id="post-match"
       ref={sectionRef}
-      className="relative min-h-screen flex flex-col justify-center bg-[var(--color-pitch)] py-24 overflow-hidden"
+      className="relative min-h-screen flex flex-col justify-center bg-[var(--color-tunnel)] py-24 overflow-hidden"
     >
       {/* Floodlight glow from top — parallax layer */}
       <motion.div
@@ -55,7 +56,7 @@ export default function FinalWhistle() {
         className="mb-14 sm:mb-20 border-y border-[rgba(201,147,58,0.2)] py-4"
       >
         <Marquee
-          items={["Full Time", "Get in Touch", "Full Time", "Fair Play"]}
+          items={["Season Complete", "Get in Touch", "Next Round: Yours", "Box Box Box"]}
           duration={22}
           className="font-[var(--font-display)] font-bold uppercase tracking-tight text-5xl sm:text-7xl leading-none text-stroke-gold"
         />
@@ -75,12 +76,23 @@ export default function FinalWhistle() {
           custom={0}
         >
           <p className="font-[var(--font-mono)] text-[10px] tracking-[0.4em] text-[var(--color-text-secondary)] uppercase mb-6">
-            08 · Post-Match · Final Score
+            08 · End of Season · Championship Standings
           </p>
-          <div className="font-[var(--font-display)] text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-none flex items-center justify-center gap-4 sm:gap-8 flex-wrap">
-            <span className="text-stroke-chalk">YOU</span>
-            <span className="text-[var(--color-gold)]">0 — 1</span>
-            <span className="text-[var(--color-chalk)]">RITESH</span>
+          <div className="font-[var(--font-display)] font-bold tracking-tight leading-none flex flex-col items-center gap-4 sm:gap-6">
+            <div className="flex items-baseline justify-center gap-4 sm:gap-8 flex-wrap text-4xl sm:text-6xl lg:text-7xl">
+              <span className="text-[var(--color-gold)]">P1</span>
+              <span className="text-[var(--color-chalk)]">RITESH</span>
+              <span className="font-[var(--font-mono)] text-sm sm:text-base tracking-[0.2em] text-[var(--color-text-secondary)]">
+                25 PTS
+              </span>
+            </div>
+            <div className="flex items-baseline justify-center gap-4 sm:gap-8 flex-wrap text-3xl sm:text-5xl lg:text-6xl opacity-90">
+              <span className="text-stroke-chalk">P2</span>
+              <span className="text-stroke-chalk">YOU</span>
+              <span className="font-[var(--font-mono)] text-sm sm:text-base tracking-[0.2em] text-[var(--color-gold)]">
+                24.999 PTS
+              </span>
+            </div>
           </div>
         </motion.div>
 
@@ -97,6 +109,21 @@ export default function FinalWhistle() {
           all three at once.
         </motion.p>
 
+        {/* The next race — lights out when you are */}
+        <motion.div
+          className="mb-10"
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true }}
+          variants={fadeUp}
+          custom={2}
+        >
+          <p className="font-[var(--font-mono)] text-[10px] tracking-[0.35em] uppercase text-[var(--color-text-secondary)] mb-8">
+            The next Grand Prix isn&rsquo;t on the calendar yet
+          </p>
+          <StartLights caption="Lights out when you are — the next race is yours" />
+        </motion.div>
+
         {/* Giant contact CTA */}
         <motion.a
           href="mailto:riteshchintakindi@gmail.com"
@@ -111,7 +138,7 @@ export default function FinalWhistle() {
             Let&rsquo;s Talk
           </span>
           <span className="block mt-4 font-[var(--font-mono)] text-[11px] tracking-[0.3em] uppercase text-[var(--color-text-secondary)] group-hover:text-[var(--color-chalk)] transition-colors">
-            riteshchintakindi@gmail.com ↗
+            Open team radio · riteshchintakindi@gmail.com ↗
           </span>
         </motion.a>
 
@@ -152,7 +179,7 @@ export default function FinalWhistle() {
           variants={fadeUp}
           custom={4}
         >
-          © Ritesh Chintakindi · Built with Next.js · Deployed on Vercel
+          © Ritesh Chintakindi · Full Time · Chequered Flag · Built with Next.js · Deployed on Vercel
         </motion.p>
       </motion.div>
     </section>

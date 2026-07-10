@@ -1,12 +1,8 @@
 "use client";
 
 import { useRef } from "react";
-import {
-  motion,
-  useScroll,
-  useTransform,
-  type MotionValue,
-} from "framer-motion";
+import { motion, useTransform, type MotionValue } from "framer-motion";
+import { useSectionProgress } from "@/lib/useSectionProgress";
 
 const headline = "I build things that learn.";
 
@@ -40,10 +36,9 @@ function Word({
 /* ─── Scene 2 — pinned manifesto, revealed word by word with scroll ──────── */
 export default function TheTunnel() {
   const sectionRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start start", "end end"],
-  });
+  // Live-measured progress through the pinned section — immune to the stale
+  // element-offset issue that froze the word reveal partway through.
+  const scrollYProgress = useSectionProgress(sectionRef);
 
   // Assign every word a slice of scroll progress
   const headlineWords = headline.split(" ");

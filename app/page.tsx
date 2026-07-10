@@ -3,6 +3,7 @@ import SquadSheet from "@/components/scenes/SquadSheet";
 import WalkingToGround from "@/components/scenes/WalkingToGround";
 import TheTunnel from "@/components/scenes/TheTunnel";
 import ProfessionalExperience from "@/components/scenes/ProfessionalExperience";
+import BroadcastSwitch from "@/components/scenes/BroadcastSwitch";
 import Kickoff from "@/components/scenes/Kickoff";
 import HalfTime from "@/components/scenes/HalfTime";
 import PressBox from "@/components/scenes/PressBox";
@@ -40,10 +41,13 @@ export default function Home() {
       {/* Scene 4 — Walking to the Ground: Career Journey */}
       <WalkingToGround />
 
-      {/* Scene 5 — Kickoff: Professional Experience Overview */}
+      {/* Interstitial — the broadcast changes channel: football → F1 */}
+      <BroadcastSwitch />
+
+      {/* Scene 5 — The Garage: skills as the machinery */}
       <ProfessionalExperience />
 
-      {/* Scene 6 — Halftime: The Projects */}
+      {/* Scene 6 — The Season So Far: projects as completed Grands Prix */}
       <Kickoff />
 
       {/* Scene 7 — Half Time: The Stats Board */}

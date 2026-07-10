@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
-const tactics = [
+const rounds = [
   {
     number: "01",
     title: "Agentic & Generative AI",
@@ -58,79 +58,25 @@ const tactics = [
   },
 ];
 
-// ─── Number panel ─────────────────────────────────────────────────────────────
-function NumberPanel({ number, hovered }: { number: string; hovered: boolean }) {
+/* ─── Double gold pinstripe — classic black & gold livery detail ────────── */
+function Pinstripe() {
   return (
-    <div
-      style={{
-        width: 96,
-        flexShrink: 0,
-        background: "#060D06",
-        borderRight: `1px solid ${hovered ? "rgba(201,147,58,0.3)" : "#1E3A1E"}`,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-        transition: "border-color 0.3s ease",
-        position: "relative",
-        overflow: "hidden",
-      }}
-    >
-      {/* Subtle radial glow behind number */}
-      <div
-        style={{
-          position: "absolute",
-          inset: 0,
-          backgroundImage: hovered
-            ? "radial-gradient(ellipse 80% 60% at 50% 50%, rgba(201,147,58,0.08) 0%, transparent 70%)"
-            : "radial-gradient(ellipse 80% 60% at 50% 50%, rgba(139,26,26,0.06) 0%, transparent 70%)",
-          pointerEvents: "none",
-        }}
-      />
-      {/* Large numeral */}
-      <span
-        style={{
-          fontFamily: "var(--font-display)",
-          fontSize: 56,
-          fontWeight: 800,
-          lineHeight: 1,
-          letterSpacing: "-0.04em",
-          backgroundImage: hovered
-            ? "linear-gradient(160deg, #C9933A 0%, #e8c47a 50%, #C9933A 100%)"
-            : "linear-gradient(160deg, #3a2010 0%, #6b4020 50%, #3a2010 100%)",
-          WebkitBackgroundClip: "text",
-          WebkitTextFillColor: "transparent",
-          backgroundClip: "text",
-          userSelect: "none",
-          position: "relative",
-        }}
-        aria-hidden
-      >
-        {number}
-      </span>
-      {/* Thin gold rule below number */}
-      <div
-        style={{
-          width: 24,
-          height: 1,
-          background: hovered ? "#C9933A" : "#2a1a0a",
-          transition: "background 0.35s ease",
-          position: "relative",
-        }}
-      />
+    <div aria-hidden="true">
+      <div className="h-px bg-[rgba(201,147,58,0.35)]" />
+      <div className="h-[3px]" />
+      <div className="h-px bg-[rgba(201,147,58,0.18)]" />
     </div>
   );
 }
 
-// ─── Individual tactic card ───────────────────────────────────────────────────
-function TacticCard({
-  tactic,
+/* ─── One garage bay — a department of the constructor ──────────────────── */
+function Round({
+  round,
   index,
   isOpen,
   onToggle,
 }: {
-  tactic: (typeof tactics)[number];
+  round: (typeof rounds)[number];
   index: number;
   isOpen: boolean;
   onToggle: () => void;
@@ -139,186 +85,109 @@ function TacticCard({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 30 }}
+      initial={{ opacity: 0, y: 36 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.55, delay: index * 0.1, ease: "easeOut" }}
+      viewport={{ once: true, margin: "-60px" }}
+      transition={{ duration: 0.65, delay: index * 0.08, ease: [0.22, 1, 0.36, 1] }}
+      className="py-9 sm:py-11"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      style={{
-        display: "flex",
-        background: "#0C1A0C",
-        border: `1px solid ${hovered ? "#C9933A" : "#1E3A1E"}`,
-        borderRadius: 10,
-        overflow: "hidden",
-        transform: hovered ? "translateX(3px)" : "translateX(0)",
-        transition: "border-color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease",
-        boxShadow: hovered ? "0 4px 24px rgba(201,147,58,0.10)" : "none",
-      }}
     >
-      {/* ── Accent bar ── */}
-      <div
-        style={{
-          width: 4,
-          flexShrink: 0,
-          background: hovered ? "#C9933A" : "#8B1A1A",
-          transition: "background 0.3s ease",
-        }}
-      />
+      {/* Meta row */}
+      <div className="flex items-center justify-between mb-4">
+        <span
+          className="font-[var(--font-mono)] text-[10px] tracking-[0.35em] uppercase transition-colors duration-300"
+          style={{ color: hovered || isOpen ? "var(--color-gold)" : "var(--color-text-secondary)" }}
+        >
+          Bay {round.number}
+        </span>
+        <span className="font-[var(--font-mono)] text-[9px] tracking-[0.25em] uppercase text-[var(--color-text-secondary)] opacity-70">
+          {round.bullets.length} upgrades
+        </span>
+      </div>
 
-      {/* ── Number panel ── */}
-      <NumberPanel number={tactic.number} hovered={hovered} />
-
-      {/* ── Card body ── */}
-      <div style={{ flex: 1, padding: "14px 18px" }}>
-
-        {/* Label row */}
-        <div style={{ marginBottom: 8 }}>
-          <span
-            style={{
-              fontSize: 11,
-              color: hovered ? "#C9933A" : "#5a4030",
-              letterSpacing: "0.2em",
-              textTransform: "uppercase",
-              fontFamily: "var(--font-mono)",
-              transition: "color 0.3s ease",
-            }}
+      {/* Racing-italic title — the whole row toggles */}
+      <button
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        className="group block w-full text-left cursor-pointer"
+      >
+        <span className="relative inline-block overflow-visible">
+          <motion.span
+            className="block font-[var(--font-display)] text-3xl sm:text-5xl font-bold uppercase tracking-tight leading-none text-[var(--color-chalk)] transition-colors duration-300 group-hover:text-[var(--color-gold)]"
+            style={{ transform: "skewX(-6deg)", transformOrigin: "left bottom" }}
+            animate={{ x: hovered || isOpen ? 10 : 0 }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
           >
-            Tactic {tactic.number}
-          </span>
-        </div>
+            {round.title}
+          </motion.span>
+          {/* Speed underline sweeps in */}
+          <motion.span
+            className="absolute -bottom-2 left-0 h-[2px] bg-gradient-to-r from-[var(--color-gold)] to-transparent"
+            animate={{ width: hovered || isOpen ? "100%" : "0%" }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </span>
+      </button>
 
-        {/* Title */}
-        <h3
-          style={{
-            fontSize: 20,
-            fontWeight: 700,
-            color: "#F0EDE6",
-            margin: "0 0 8px",
-            fontFamily: "var(--font-display)",
-            letterSpacing: "0.01em",
-            textTransform: "uppercase",
-          }}
-        >
-          {tactic.title}
-        </h3>
+      <p className="font-[var(--font-body)] text-sm sm:text-base text-[var(--color-text-secondary)] leading-relaxed mt-5 mb-5 max-w-2xl">
+        {round.description}
+      </p>
 
-        {/* Description */}
-        <p
-          style={{
-            fontSize: 14,
-            color: "#A89880",
-            lineHeight: 1.6,
-            margin: "0 0 13px",
-            fontFamily: "var(--font-body)",
-          }}
-        >
-          {tactic.description}
-        </p>
-
-        {/* Tech tags */}
-        <div
-          style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 13 }}
-        >
-          {tactic.tags.map((tag) => (
+      {/* Tags + toggle */}
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div className="flex flex-wrap gap-2">
+          {round.tags.map((tag) => (
             <span
               key={tag}
-              style={{
-                fontSize: 11,
-                padding: "3px 10px",
-                borderRadius: 3,
-                background: "#1a3a1a",
-                color: "#C9933A",
-                fontFamily: "var(--font-mono)",
-                letterSpacing: "0.08em",
-              }}
+              className="font-[var(--font-mono)] text-[10px] tracking-[0.08em] uppercase px-2.5 py-1 border border-[rgba(201,147,58,0.25)] text-[var(--color-text-secondary)]"
             >
               {tag}
             </span>
           ))}
         </div>
-
-        {/* Expand toggle */}
         <button
           onClick={onToggle}
-          style={{
-            fontSize: 12,
-            color: isOpen ? "#C9933A" : "#8B1A1A",
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            textTransform: "uppercase",
-            letterSpacing: "0.15em",
-            padding: 0,
-            fontFamily: "var(--font-mono)",
-            transition: "color 0.25s ease",
-          }}
-          onMouseEnter={(e) => (e.currentTarget.style.color = "#C9933A")}
-          onMouseLeave={(e) =>
-            (e.currentTarget.style.color = isOpen ? "#C9933A" : "#8B1A1A")
-          }
           aria-expanded={isOpen}
+          className="font-[var(--font-mono)] text-[11px] tracking-[0.2em] uppercase cursor-pointer transition-colors duration-200"
+          style={{ color: isOpen ? "var(--color-gold)" : "var(--color-text-secondary)" }}
         >
-          {isOpen ? "Hide the stats ↑" : "See the stats →"}
+          {isOpen ? "Close ↑" : "Upgrades →"}
         </button>
-
-        {/* ── Expandable detail drawer ── */}
-        <AnimatePresence initial={false}>
-          {isOpen && (
-            <motion.div
-              key="detail"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.35, ease: "easeInOut" }}
-              style={{ overflow: "hidden" }}
-            >
-              <ul
-                style={{
-                  borderTop: "1px solid #1E3A1E",
-                  marginTop: 13,
-                  paddingTop: 12,
-                  paddingLeft: 0,
-                  listStyle: "none",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                }}
-              >
-                {tactic.bullets.map((bullet, bi) => (
-                  <li
-                    key={bi}
-                    style={{ display: "flex", gap: 9, alignItems: "flex-start" }}
-                  >
-                    <span
-                      style={{
-                        color: "#C9933A",
-                        fontSize: 13,
-                        marginTop: 1,
-                        flexShrink: 0,
-                        lineHeight: 1.6,
-                      }}
-                      aria-hidden
-                    >
-                      —
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 13,
-                        color: "#7a8a7a",
-                        lineHeight: 1.6,
-                        fontFamily: "var(--font-body)",
-                      }}
-                    >
-                      {bullet}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
+
+      {/* Race notes */}
+      <AnimatePresence initial={false}>
+        {isOpen && (
+          <motion.div
+            key="notes"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.35, ease: "easeInOut" }}
+            className="overflow-hidden"
+          >
+            <ul className="mt-6 pl-4 border-l border-[rgba(201,147,58,0.3)] flex flex-col gap-2.5">
+              {round.bullets.map((bullet, bi) => (
+                <motion.li
+                  key={bi}
+                  initial={{ opacity: 0, x: 16 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.3, delay: 0.08 + bi * 0.06 }}
+                  className="flex gap-3 items-start"
+                >
+                  <span className="shrink-0 text-[var(--color-gold)] text-[13px] leading-relaxed" aria-hidden="true">
+                    —
+                  </span>
+                  <span className="font-[var(--font-body)] text-[13px] sm:text-sm text-[rgba(240,237,230,0.65)] leading-relaxed">
+                    {bullet}
+                  </span>
+                </motion.li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
@@ -328,18 +197,19 @@ export default function TacticCards() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      {tactics.map((tactic, i) => (
-        <TacticCard
-          key={tactic.number}
-          tactic={tactic}
-          index={i}
-          isOpen={openIndex === i}
-          onToggle={() => setOpenIndex(openIndex === i ? null : i)}
-        />
+    <div>
+      <Pinstripe />
+      {rounds.map((round, i) => (
+        <div key={round.number}>
+          <Round
+            round={round}
+            index={i}
+            isOpen={openIndex === i}
+            onToggle={() => setOpenIndex(openIndex === i ? null : i)}
+          />
+          <Pinstripe />
+        </div>
       ))}
     </div>
   );
 }
-
-

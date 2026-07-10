@@ -22,6 +22,7 @@
   --color-accent-red:      #B22222;
   --color-accent-gold:     #D4A843;
   --color-grass-line:      #1E3A1E;
+  --color-f1-red:          #E10600;  /* Start lights, race-control accents */
 }
 
 /* ─── Tailwind v4 Theme Tokens ────────────────────────────────────────────── */
@@ -37,6 +38,7 @@
   --color-accent-red:      var(--color-accent-red);
   --color-accent-gold:     var(--color-accent-gold);
   --color-grass-line:      var(--color-grass-line);
+  --color-f1-red:          var(--color-f1-red);
   --color-text-primary:    var(--color-text-primary);
   --color-text-secondary:  var(--color-text-secondary);
   --color-text-dark:       var(--color-text-dark);
@@ -85,9 +87,14 @@ body {
   -webkit-text-stroke: 1.5px rgba(240, 237, 230, 0.85);
   color: transparent;
 }
+.text-stroke-red {
+  -webkit-text-stroke: 1.5px #e10600;
+  color: transparent;
+}
 @media (min-width: 640px) {
   .text-stroke-gold  { -webkit-text-stroke-width: 2px; }
   .text-stroke-chalk { -webkit-text-stroke-width: 2px; }
+  .text-stroke-red   { -webkit-text-stroke-width: 2px; }
 }
 
 /* ─── Film grain overlay ──────────────────────────────────────────────────── */
@@ -125,6 +132,15 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .grain { animation: none; }
   .marquee-track { animation-duration: 120s; }
+}
+
+/* ─── HUD channel-flip flicker (navbar label, match clock) ────────────────── */
+@keyframes hud-flip {
+  0%   { opacity: 0; transform: translateY(3px); }
+  30%  { opacity: 1; }
+  45%  { opacity: 0.2; }
+  60%  { opacity: 1; transform: translateY(0); }
+  100% { opacity: 1; }
 }
 
 /* ─── Utility: Tunnel vignette ────────────────────────────────────────────── */

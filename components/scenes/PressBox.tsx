@@ -72,7 +72,7 @@ export default async function PressBox() {
   return (
     <section
       id="press-box"
-      className="relative min-h-screen bg-[var(--color-pitch)] px-6 py-24 overflow-hidden"
+      className="relative min-h-screen bg-[var(--color-tunnel)] px-6 py-24 overflow-hidden"
     >
       {/* Subtle floodlight glow */}
       <div
@@ -87,14 +87,14 @@ export default async function PressBox() {
         {/* Section header */}
         <div className="mb-14">
           <p className="font-[var(--font-mono)] text-[11px] tracking-[0.4em] uppercase text-[var(--color-gold)] mb-4">
-            09 · Post-Match — The Press Box
+            09 · Post-Race — The Paddock
           </p>
           <h2 className="font-[var(--font-display)] text-5xl sm:text-7xl font-bold text-[var(--color-chalk)] tracking-tight leading-none mb-4 uppercase">
-            The Press <span className="text-stroke-gold">Box</span>
+            The Paddock <span className="text-stroke-gold">Press</span>
           </h2>
           <div className="h-px bg-[var(--color-gold)] opacity-25 max-w-xs mb-5" />
           <p className="font-[var(--font-body)] text-[var(--color-text-secondary)] text-base max-w-lg leading-relaxed">
-            Dispatches from the press box. Articles on machine learning, data science, and the craft of building things — published on Medium.
+            Dispatches from the paddock. Articles on machine learning, data science, and the craft of building things — published on Medium.
           </p>
         </div>
 

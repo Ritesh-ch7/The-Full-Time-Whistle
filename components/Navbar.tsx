@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRaceMode } from "@/lib/useRaceMode";
 
 export default function Navbar() {
   const pathname = usePathname();
   const isGaffersRoom = pathname.startsWith("/gaffers-room");
+  const raceMode = useRaceMode();
+  const brand = pathname === "/" && raceMode ? "Race Day" : "Matchday";
 
   return (
     <nav
@@ -21,7 +24,10 @@ export default function Navbar() {
         href="/"
         className="font-[var(--font-display)] text-sm tracking-[0.35em] uppercase text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors duration-200"
       >
-        Matchday
+        {/* Keyed so the label re-fades when the broadcast switches channel */}
+        <span key={brand} className="inline-block animate-[hud-flip_0.4s_ease-out]">
+          {brand}
+        </span>
       </Link>
 
       {/* Right — Gaffer's Room */}
