@@ -35,8 +35,8 @@
     "institution": "OSI Digital",
     "role": "AI/ML Intern",
     "period": "Jan 2024 – Apr 2024 · 4 mos",
-    "season": "First Team",
-    "badge": "First Professional Contract · 2024",
+    "season": "Trial",
+    "badge": "On Trial · 2024",
     "description": "Worked on-site in Hyderabad as an AI/ML intern, contributing to practical model and data tasks while learning enterprise engineering workflows."
   },
   {
@@ -46,7 +46,7 @@
     "role": "Project Associate Trainee",
     "period": "Jun 2024 – Nov 2024 · 6 mos",
     "season": "First Team",
-    "badge": "Second Professional Contract · 2024",
+    "badge": "First Professional Contract · 2024",
     "description": "Transitioned to a full-time on-site trainee role, supporting delivery efforts and strengthening execution across project and product tasks."
   },
   {
@@ -54,10 +54,19 @@
     "type": "experience",
     "institution": "OSI Digital",
     "role": "Associate Software Engineer",
-    "period": "Dec 2024 – Present · 1 yr 4 mos",
+    "period": "Dec 2024 – Jul 2026 · 1 yr 8 mos",
     "season": "First Team",
     "badge": "Promoted",
-    "description": "Currently working full-time on-site in Hyderabad, building software solutions and contributing across development, delivery, and continuous improvement cycles."
+    "description": "Worked full-time on-site in Hyderabad, building software solutions and contributing across development, delivery, and continuous improvement cycles."
+  },
+  {
+    "id": "exp-06",
+    "type": "experience",
+    "institution": "Mattel",
+    "role": "AI Engineer",
+    "period": "Aug 2026 – Present",
+    "season": "First Team",
+    "badge": "New Signing · 2026",
+    "description": "AI Engineer at Mattel, based in Hyderabad."
   }
 ]
-

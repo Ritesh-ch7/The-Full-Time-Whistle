@@ -1,605 +1,287 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { AnimatePresence, motion, useTransform, type MotionValue } from "framer-motion";
 import {
-  motion,
-  AnimatePresence,
-  LayoutGroup,
-  useMotionValue,
-  useSpring,
-  useTransform,
-  type MotionValue,
-} from "framer-motion";
-import { useSectionProgress } from "@/lib/useSectionProgress";
+  formationOptions,
+  formations,
+  techStackByRole,
+  type FormationKey,
+  type Player,
+} from "@/data/squad";
+import { useMediaQuery, usePrefersReducedMotion } from "@/lib/useMediaQuery";
+import { useBandProgress } from "@/lib/useSectionProgress";
 
-interface Player {
-  number: number;
-  position: string;
-  role: string;
-  trait: string;
+/* ─── Pitch geometry ─────────────────────────────────────────────────────
+ * The turf is one CSS plane tilted with rotateX. The players live in a flat
+ * layer above it and are placed with the same projection worked out by hand,
+ * so their shirts and names stay upright, crisp and easy to tap.
+ * Everything is relative to the board width, so it scales without measuring.
+ * ─────────────────────────────────────────────────────────────────────── */
+interface Camera {
+  /** Plane height as a multiple of its width */
+  depth: number;
+  /** Tilt in degrees */
+  tilt: number;
+  /** Perspective distance as a multiple of the width */
+  distance: number;
 }
 
-type FormationKey = "4-3-3" | "4-2-3-1" | "3-5-2" | "4-4-2" | "3-4-3" | "5-3-2" | "4-1-4-1";
+const WIDE: Camera = { depth: 1.02, tilt: 52, distance: 1.7 };
+const TALL: Camera = { depth: 1.5, tilt: 24, distance: 2.6 };
 
-const formations: Record<FormationKey, Player[][]> = {
-  "4-3-3": [
-    [
-      { number: 10, position: "LW", role: "Backend APIs", trait: "Delivery layer for reliable user-facing services" },
-      { number: 9, position: "ST", role: "HuggingFace", trait: "Puts model capabilities into real-world workflows" },
-      { number: 11, position: "RW", role: "MCP Tooling", trait: "Connects tools end to end so things ship" },
-    ],
-    [
-      { number: 17, position: "LM", role: "Agentic Frameworks", trait: "Orchestrates agents and distributed flows" },
-      { number: 8, position: "CM", role: "ML/AI", trait: "Builds intelligence that powers decision-making" },
-      { number: 7, position: "RM", role: "LLMs", trait: "Generates reasoning and language at the core" },
-    ],
-    [
-      { number: 3, position: "LB", role: "Cloud", trait: "Scalable infrastructure that holds the shape" },
-      { number: 5, position: "CB", role: "DevOps", trait: "Automation and deployment discipline" },
-      { number: 6, position: "CB", role: "DBs", trait: "Data integrity and performance under pressure" },
-      { number: 2, position: "RB", role: "Speech", trait: "Voice interfaces anchored to the platform" },
-    ],
-    [
-      { number: 1, position: "GK", role: "Core Languages", trait: "Python and Java are the foundation that holds everything together" },
-    ],
-  ],
-  "4-2-3-1": [
-    [
-      { number: 9, position: "ST", role: "Backend APIs", trait: "Delivery layer for reliable user-facing services" },
-    ],
-    [
-      { number: 10, position: "LAM", role: "HuggingFace", trait: "Puts model capabilities into real-world workflows" },
-      { number: 11, position: "CAM", role: "MCP Tooling", trait: "Connects tools end to end so things ship" },
-      { number: 7, position: "RAM", role: "LLMs", trait: "Generates reasoning and language at the core" },
-    ],
-    [
-      { number: 17, position: "CDM", role: "Agentic Frameworks", trait: "Orchestrates agents and distributed flows" },
-      { number: 8, position: "CDM", role: "ML/AI", trait: "Builds intelligence that powers decision-making" },
-    ],
-    [
-      { number: 3, position: "LB", role: "Cloud", trait: "Scalable infrastructure that holds the shape" },
-      { number: 5, position: "CB", role: "DevOps", trait: "Automation and deployment discipline" },
-      { number: 6, position: "CB", role: "DBs", trait: "Data integrity and performance under pressure" },
-      { number: 2, position: "RB", role: "Speech", trait: "Voice interfaces anchored to the platform" },
-    ],
-    [
-      { number: 1, position: "GK", role: "Core Languages", trait: "Python and Java are the foundation that holds everything together" },
-    ],
-  ],
-  "3-5-2": [
-    [
-      { number: 9, position: "ST", role: "Backend APIs", trait: "Delivery layer for reliable user-facing services" },
-      { number: 10, position: "ST", role: "HuggingFace", trait: "Puts model capabilities into real-world workflows" },
-    ],
-    [
-      { number: 11, position: "LWB", role: "MCP Tooling", trait: "Connects tools end to end so things ship" },
-      { number: 17, position: "LCM", role: "Agentic Frameworks", trait: "Orchestrates agents and distributed flows" },
-      { number: 8, position: "CM", role: "ML/AI", trait: "Builds intelligence that powers decision-making" },
-      { number: 7, position: "RCM", role: "LLMs", trait: "Generates reasoning and language at the core" },
-      { number: 2, position: "RWB", role: "Speech", trait: "Voice interfaces anchored to the platform" },
-    ],
-    [
-      { number: 3, position: "LCB", role: "Cloud", trait: "Scalable infrastructure that holds the shape" },
-      { number: 5, position: "CB", role: "DevOps", trait: "Automation and deployment discipline" },
-      { number: 6, position: "RCB", role: "DBs", trait: "Data integrity and performance under pressure" },
-    ],
-    [
-      { number: 1, position: "GK", role: "Core Languages", trait: "Python and Java are the foundation that holds everything together" },
-    ],
-  ],
-  "4-4-2": [
-    [
-      { number: 9, position: "ST", role: "Backend APIs", trait: "Delivery layer for reliable user-facing services" },
-      { number: 10, position: "ST", role: "HuggingFace", trait: "Puts model capabilities into real-world workflows" },
-    ],
-    [
-      { number: 11, position: "LM", role: "MCP Tooling", trait: "Connects tools end to end so things ship" },
-      { number: 17, position: "LCM", role: "Agentic Frameworks", trait: "Orchestrates agents and distributed flows" },
-      { number: 8, position: "RCM", role: "ML/AI", trait: "Builds intelligence that powers decision-making" },
-      { number: 7, position: "RM", role: "LLMs", trait: "Generates reasoning and language at the core" },
-    ],
-    [
-      { number: 3, position: "LB", role: "Cloud", trait: "Scalable infrastructure that holds the shape" },
-      { number: 5, position: "CB", role: "DevOps", trait: "Automation and deployment discipline" },
-      { number: 6, position: "CB", role: "DBs", trait: "Data integrity and performance under pressure" },
-      { number: 2, position: "RB", role: "Speech", trait: "Voice interfaces anchored to the platform" },
-    ],
-    [
-      { number: 1, position: "GK", role: "Core Languages", trait: "Python and Java are the foundation that holds everything together" },
-    ],
-  ],
-  "3-4-3": [
-    [
-      { number: 10, position: "LW", role: "Backend APIs", trait: "Delivery layer for reliable user-facing services" },
-      { number: 9, position: "ST", role: "HuggingFace", trait: "Puts model capabilities into real-world workflows" },
-      { number: 11, position: "RW", role: "MCP Tooling", trait: "Connects tools end to end so things ship" },
-    ],
-    [
-      { number: 3, position: "LM", role: "Cloud", trait: "Scalable infrastructure that holds the shape" },
-      { number: 17, position: "LCM", role: "Agentic Frameworks", trait: "Orchestrates agents and distributed flows" },
-      { number: 8, position: "RCM", role: "ML/AI", trait: "Builds intelligence that powers decision-making" },
-      { number: 2, position: "RM", role: "Speech", trait: "Voice interfaces anchored to the platform" },
-    ],
-    [
-      { number: 5, position: "LCB", role: "DevOps", trait: "Automation and deployment discipline" },
-      { number: 6, position: "CB", role: "DBs", trait: "Data integrity and performance under pressure" },
-      { number: 7, position: "RCB", role: "LLMs", trait: "Generates reasoning and language at the core" },
-    ],
-    [
-      { number: 1, position: "GK", role: "Core Languages", trait: "Python and Java are the foundation that holds everything together" },
-    ],
-  ],
-  "5-3-2": [
-    [
-      { number: 9, position: "ST", role: "Backend APIs", trait: "Delivery layer for reliable user-facing services" },
-      { number: 10, position: "ST", role: "HuggingFace", trait: "Puts model capabilities into real-world workflows" },
-    ],
-    [
-      { number: 17, position: "LCM", role: "Agentic Frameworks", trait: "Orchestrates agents and distributed flows" },
-      { number: 8, position: "CM", role: "ML/AI", trait: "Builds intelligence that powers decision-making" },
-      { number: 7, position: "RCM", role: "LLMs", trait: "Generates reasoning and language at the core" },
-    ],
-    [
-      { number: 3, position: "LWB", role: "Cloud", trait: "Scalable infrastructure that holds the shape" },
-      { number: 5, position: "LCB", role: "DevOps", trait: "Automation and deployment discipline" },
-      { number: 6, position: "CB", role: "DBs", trait: "Data integrity and performance under pressure" },
-      { number: 2, position: "RCB", role: "Speech", trait: "Voice interfaces anchored to the platform" },
-      { number: 11, position: "RWB", role: "MCP Tooling", trait: "Connects tools end to end so things ship" },
-    ],
-    [
-      { number: 1, position: "GK", role: "Core Languages", trait: "Python and Java are the foundation that holds everything together" },
-    ],
-  ],
-  "4-1-4-1": [
-    [
-      { number: 9, position: "ST", role: "Backend APIs", trait: "Delivery layer for reliable user-facing services" },
-    ],
-    [
-      { number: 10, position: "LM", role: "HuggingFace", trait: "Puts model capabilities into real-world workflows" },
-      { number: 17, position: "LCM", role: "Agentic Frameworks", trait: "Orchestrates agents and distributed flows" },
-      { number: 8, position: "RCM", role: "ML/AI", trait: "Builds intelligence that powers decision-making" },
-      { number: 11, position: "RM", role: "MCP Tooling", trait: "Connects tools end to end so things ship" },
-    ],
-    [
-      { number: 7, position: "CDM", role: "LLMs", trait: "Generates reasoning and language at the core" },
-    ],
-    [
-      { number: 3, position: "LB", role: "Cloud", trait: "Scalable infrastructure that holds the shape" },
-      { number: 5, position: "CB", role: "DevOps", trait: "Automation and deployment discipline" },
-      { number: 6, position: "CB", role: "DBs", trait: "Data integrity and performance under pressure" },
-      { number: 2, position: "RB", role: "Speech", trait: "Voice interfaces anchored to the platform" },
-    ],
-    [
-      { number: 1, position: "GK", role: "Core Languages", trait: "Python and Java are the foundation that holds everything together" },
-    ],
-  ],
-};
+function project(cam: Camera, x: number, y: number) {
+  const rad = (cam.tilt * Math.PI) / 180;
+  const py = (y - 0.5) * cam.depth;
+  const scale = cam.distance / (cam.distance - py * Math.sin(rad));
+  return { x: 0.5 + (x - 0.5) * scale, y: py * Math.cos(rad) * scale, scale };
+}
 
-const formationOptions: FormationKey[] = ["4-3-3", "4-2-3-1", "3-5-2", "4-4-2", "3-4-3", "5-3-2", "4-1-4-1"];
+function boardMetrics(cam: Camera) {
+  const top = project(cam, 0.5, 0).y;
+  const bottom = project(cam, 0.5, 1).y;
+  // The near touchline is wider than the board itself, so leave room for it
+  return { top, height: bottom - top, spread: project(cam, 1, 1).x * 2 - 1 };
+}
 
-const techStackByRole: Record<string, string[]> = {
-  "Core Languages": ["Python API Development", "Python OOP", "Java OOP", "Java Multithreading", "Exception Handling"],
-  Cloud: ["AWS Bedrock", "AWS Lambda", "AWS EC2", "Azure OpenAI", "Azure AI Search"],
-  DevOps: ["Git", "JIRA", "Docker", "CI/CD"],
-  DBs: ["MySQL", "Oracle DB", "Pinecone", "ChromaDB"],
-  Speech: ["Azure AI Speech Services", "PipeCat", "FastMCP"],
-  "Agentic Frameworks": ["CrewAI", "LangChain", "LangGraph", "FastMCP", "MCP Server Building"],
-  "ML/AI": ["Scikit-learn", "BERT", "Prompt Engineering", "MLOps", "MLFlow"],
-  LLMs: ["OpenAI", "Anthropic", "Gemini", "Llama", "Fine-tuning"],
-  "Backend APIs": ["Python API Development", "Java Collections", "Java Multithreading", "FastMCP"],
-  HuggingFace: ["Hugging Face", "BERT", "Fine-tuning", "Prompt Engineering"],
-  "MCP Tooling": ["MCP Server Building", "FastMCP", "PipeCat", "Prompt Engineering"],
-};
-
-/* ─── FUT-style attribute profiles per role ──────────────────────────────── */
-const ATTR_LABELS = ["Speed", "Impact", "Integration", "Craft", "Reliability", "Scale"] as const;
-
-const roleProfiles: Record<string, { rating: number; attrs: number[] }> = {
-  "Core Languages":     { rating: 91, attrs: [88, 86, 90, 92, 95, 89] },
-  Cloud:                { rating: 86, attrs: [82, 84, 88, 80, 89, 93] },
-  DevOps:               { rating: 84, attrs: [85, 78, 88, 79, 92, 87] },
-  DBs:                  { rating: 85, attrs: [80, 82, 86, 81, 94, 90] },
-  Speech:               { rating: 83, attrs: [84, 86, 82, 85, 78, 76] },
-  "Agentic Frameworks": { rating: 90, attrs: [89, 91, 94, 92, 84, 86] },
-  "ML/AI":              { rating: 92, attrs: [86, 94, 89, 93, 90, 87] },
-  LLMs:                 { rating: 93, attrs: [90, 95, 91, 94, 85, 88] },
-  "Backend APIs":       { rating: 88, attrs: [91, 87, 92, 86, 93, 90] },
-  HuggingFace:          { rating: 89, attrs: [88, 90, 87, 91, 86, 82] },
-  "MCP Tooling":        { rating: 90, attrs: [92, 88, 95, 89, 87, 84] },
-};
-
-/* ─── FUT-style shirt card: rating, cursor-tracking 3D tilt, shine sweep ── */
-function PlayerCard({
-  player,
-  selected,
-  onSelect,
-}: {
-  player: Player;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const profile = roleProfiles[player.role];
-  const mvX = useMotionValue(0);
-  const mvY = useMotionValue(0);
-  const rotateY = useSpring(mvX, { stiffness: 260, damping: 18 });
-  const rotateX = useSpring(mvY, { stiffness: 260, damping: 18 });
-
-  const handleMove = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    mvX.set(((e.clientX - rect.left) / rect.width - 0.5) * 24);
-    mvY.set(-((e.clientY - rect.top) / rect.height - 0.5) * 24);
-  };
-  const handleLeave = () => {
-    mvX.set(0);
-    mvY.set(0);
-  };
-
+/* ─── Shirt ─────────────────────────────────────────────────────────────── */
+function Shirt({ number, keeper, lit }: { number: number; keeper: boolean; lit: boolean }) {
+  const body = keeper ? "#D4A843" : lit ? "#E21B26" : "#B3131C";
+  const sleeve = keeper ? "#A67C22" : "#F0EDE6";
   return (
-    <motion.button
-      layout
-      layoutId={`player-${player.role}`}
-      onClick={onSelect}
-      onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
-      whileHover={{ scale: 1.12, zIndex: 10 }}
-      whileTap={{ scale: 0.95 }}
-      transition={{ layout: { type: "spring", stiffness: 420, damping: 34 } }}
-      className="group relative cursor-pointer p-[1.5px] w-[58px] h-[82px] sm:w-[76px] sm:h-[106px]"
-      style={{
-        rotateX,
-        rotateY,
-        transformPerspective: 600,
-        background: selected
-          ? "linear-gradient(160deg, var(--color-amber) 0%, rgba(201,147,58,0.5) 45%, var(--color-gold) 100%)"
-          : "linear-gradient(160deg, rgba(201,147,58,0.85) 0%, rgba(201,147,58,0.15) 45%, rgba(201,147,58,0.55) 100%)",
-        boxShadow: selected
-          ? "0 0 30px rgba(232,160,32,0.45), 0 8px 22px rgba(0,0,0,0.5)"
-          : "0 6px 16px rgba(0,0,0,0.45)",
-        clipPath: "polygon(0 0, 100% 0, 100% 84%, 50% 100%, 0 84%)",
-      }}
-      aria-pressed={selected}
-      aria-label={`${player.role} — ${player.position}, rated ${profile?.rating}`}
-    >
-      <span
-        className="absolute inset-[1.5px] flex flex-col items-center justify-between pt-1.5 pb-2 px-0.5 overflow-hidden"
-        style={{
-          background: "linear-gradient(180deg, #10240F 0%, #0A140A 100%)",
-          clipPath: "polygon(0 0, 100% 0, 100% 84%, 50% 100%, 0 84%)",
-        }}
+    <svg viewBox="0 0 100 92" className="block w-full" aria-hidden="true">
+      <path d="M27 9 4 25l11 21 13-7V20Z" fill={sleeve} />
+      <path d="m73 9 23 16-11 21-13-7V20Z" fill={sleeve} />
+      <path d="M27 9 38 4c4 7 20 7 24 0l11 5v79c-14 4-32 4-46 0Z" fill={body} />
+      <path d="M27 9v79c4 1.2 8 2 12 2.5V6Z" fill="#000" opacity="0.14" />
+      <path d="M38 4c4 7 20 7 24 0l3 1.5c-5 9.5-25 9.5-30 0Z" fill={sleeve} />
+      <text
+        x="50"
+        y="63"
+        textAnchor="middle"
+        fontSize="42"
+        fontWeight="800"
+        fill={keeper ? "#17130F" : "#F0EDE6"}
+        className="font-display"
       >
-        {/* Shine sweep on hover */}
-        <span className="pointer-events-none absolute inset-0 overflow-hidden">
-          <span className="absolute top-[-60%] bottom-[-60%] w-1/2 rotate-[18deg] -translate-x-[220%] group-hover:translate-x-[320%] transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-[rgba(240,237,230,0.14)] to-transparent" />
-        </span>
-
-        {/* Rating / position / shirt number */}
-        <span className="w-full flex items-start justify-between px-1 leading-none">
-          <span className="flex flex-col items-center">
-            <span className="font-[var(--font-display)] font-bold text-base sm:text-xl text-[var(--color-gold)]">
-              {profile?.rating}
-            </span>
-            <span className="font-[var(--font-mono)] text-[7px] sm:text-[8px] tracking-[0.15em] text-[var(--color-text-secondary)]">
-              {player.position}
-            </span>
-          </span>
-          <span className="font-[var(--font-mono)] text-[7px] sm:text-[8px] text-[var(--color-text-secondary)] opacity-70 pt-0.5">
-            #{player.number}
-          </span>
-        </span>
-
-        {/* Role */}
-        <span className="font-[var(--font-display)] font-bold uppercase text-[8px] sm:text-[9.5px] leading-[1.15] tracking-wide text-[var(--color-chalk)] text-center pb-1.5 sm:pb-2.5">
-          {player.role}
-        </span>
-      </span>
-    </motion.button>
-  );
-}
-
-/* ─── Chalk pitch markings that draw themselves in ───────────────────────── */
-function PitchMarkings() {
-  const draw = (delay: number) => ({
-    initial: { pathLength: 0, opacity: 0 },
-    whileInView: { pathLength: 1, opacity: 1 },
-    viewport: { once: true, margin: "-60px" },
-    transition: { duration: 1.1, delay, ease: "easeInOut" as const },
-  });
-
-  return (
-    <svg
-      className="absolute inset-0 w-full h-full pointer-events-none"
-      viewBox="0 0 600 900"
-      preserveAspectRatio="none"
-      fill="none"
-      stroke="rgba(201,147,58,0.3)"
-      strokeWidth="2"
-      aria-hidden="true"
-    >
-      <motion.path d="M 20 20 H 580 V 880 H 20 Z" {...draw(0.2)} />
-      <motion.path d="M 20 450 H 580" {...draw(0.55)} />
-      <motion.path d="M 300 370 a 80 80 0 1 1 -0.01 0" {...draw(0.7)} />
-      <motion.path d="M 150 20 V 150 H 450 V 20" {...draw(0.9)} />
-      <motion.path d="M 225 20 V 70 H 375 V 20" {...draw(1.05)} />
-      <motion.path d="M 150 880 V 750 H 450 V 880" {...draw(0.9)} />
-      <motion.path d="M 225 880 V 830 H 375 V 880" {...draw(1.05)} />
-      <motion.circle cx="300" cy="105" r="3" fill="rgba(201,147,58,0.4)" stroke="none" {...draw(1.2)} />
-      <motion.circle cx="300" cy="795" r="3" fill="rgba(201,147,58,0.4)" stroke="none" {...draw(1.2)} />
-      <motion.circle cx="300" cy="450" r="3" fill="rgba(201,147,58,0.4)" stroke="none" {...draw(1.2)} />
+        {number}
+      </text>
     </svg>
   );
 }
 
-/* ─── One animated attribute bar ─────────────────────────────────────────── */
-function AttrBar({ label, value, index }: { label: string; value: number; index: number }) {
+function PitchLines({ depth }: { depth: number }) {
+  const h = 100 * depth;
+  const m = 3.5;
+  const box = { w: 44, d: h * 0.16 };
+  const six = { w: 20, d: h * 0.06 };
   return (
-    <div className="flex items-center gap-3">
-      <span className="w-[76px] shrink-0 font-[var(--font-mono)] text-[9px] tracking-[0.18em] uppercase text-[var(--color-text-secondary)]">
-        {label}
-      </span>
-      <div className="flex-1 h-[3px] bg-[rgba(240,237,230,0.08)]">
-        <motion.div
-          className="h-full origin-left"
-          style={{
-            width: `${value}%`,
-            background:
-              value >= 90
-                ? "linear-gradient(to right, var(--color-gold), var(--color-amber))"
-                : "var(--color-gold)",
-          }}
-          initial={{ scaleX: 0 }}
-          animate={{ scaleX: 1 }}
-          transition={{ duration: 0.7, delay: 0.15 + index * 0.06, ease: [0.22, 1, 0.36, 1] }}
-        />
-      </div>
-      <span className="w-7 shrink-0 text-right font-[var(--font-display)] font-bold text-sm text-[var(--color-gold)]">
-        {value}
-      </span>
-    </div>
+    <svg
+      viewBox={`0 0 100 ${h}`}
+      className="absolute inset-0 h-full w-full"
+      fill="none"
+      stroke="rgba(240,237,230,0.72)"
+      strokeWidth="0.42"
+      aria-hidden="true"
+    >
+      <rect x={m} y={m} width={100 - 2 * m} height={h - 2 * m} />
+      <path d={`M${m} ${h / 2}H${100 - m}`} />
+      <circle cx="50" cy={h / 2} r="10.5" />
+      <circle cx="50" cy={h / 2} r="0.7" fill="rgba(240,237,230,0.8)" />
+      {[0, 1].map((end) => (
+        <g key={end} transform={end ? `translate(0 ${h}) scale(1 -1)` : undefined}>
+          <path d={`M${50 - box.w / 2} ${m}v${box.d}h${box.w}v${-box.d}`} />
+          <path d={`M${50 - six.w / 2} ${m}v${six.d}h${six.w}v${-six.d}`} />
+          <path d={`M42 ${m + box.d}a10 10 0 0 0 16 0`} />
+          <circle cx="50" cy={m + box.d * 0.68} r="0.6" fill="rgba(240,237,230,0.8)" />
+        </g>
+      ))}
+    </svg>
   );
 }
 
-/* ─── Scout report — full dossier panel for the selected player ──────────── */
-function ScoutReport({ player }: { player: Player | null }) {
-  const profile = player ? roleProfiles[player.role] : null;
-  const stack = player ? techStackByRole[player.role] ?? [] : [];
-
-  return (
-    <div className="w-full max-h-[36vh] lg:max-h-none overflow-y-auto lg:overflow-visible">
-      <AnimatePresence mode="wait">
-        {player && profile ? (
-          <motion.div
-            key={player.role}
-            initial={{ opacity: 0, x: 28 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -18 }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            className="border-l-2 border-[var(--color-gold)] bg-[rgba(10,10,10,0.65)] backdrop-blur-md px-5 sm:px-6 py-5"
-          >
-            {/* Header */}
-            <div className="flex items-center gap-4 mb-4">
-              <span className="font-[var(--font-display)] font-bold text-6xl leading-none text-stroke-gold">
-                {profile.rating}
-              </span>
-              <div>
-                <p className="font-[var(--font-mono)] text-[9px] tracking-[0.3em] text-[var(--color-gold)] uppercase mb-1">
-                  {player.position} · #{player.number} · Scout Report
-                </p>
-                <h3 className="font-[var(--font-display)] text-xl sm:text-2xl font-bold uppercase tracking-tight text-[var(--color-chalk)] leading-none">
-                  {player.role}
-                </h3>
-              </div>
-            </div>
-
-            {/* Attribute bars */}
-            <div className="space-y-2 mb-4">
-              {ATTR_LABELS.map((label, i) => (
-                <AttrBar key={label} label={label} value={profile.attrs[i]} index={i} />
-              ))}
-            </div>
-
-            <p className="font-[var(--font-body)] text-[13px] italic text-[var(--color-text-secondary)] mb-3">
-              &ldquo;{player.trait}&rdquo;
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {stack.map((tag) => (
-                <span
-                  key={tag}
-                  className="px-2 py-0.5 border border-[rgba(201,147,58,0.35)] text-[8px] leading-none tracking-[0.08em] uppercase text-[var(--color-chalk)]"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </motion.div>
-        ) : (
-          <motion.p
-            key="hint"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="font-[var(--font-mono)] text-[10px] tracking-[0.3em] uppercase text-[var(--color-text-secondary)] py-10 text-center"
-          >
-            Select a shirt for the scout report
-          </motion.p>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-/* ─── Formation row that flies in on scroll (GK first, attack last) ─────── */
-function FormationRow({
-  children,
-  progress,
-  window: [a, b],
-}: {
-  children: React.ReactNode;
-  progress: MotionValue<number>;
-  window: [number, number];
-}) {
-  const opacity = useTransform(progress, [a, b], [0, 1]);
-  const y = useTransform(progress, [a, b], [44, 0]);
-  return (
-    <motion.div style={{ opacity, y }}>
-      <motion.div layout className="flex gap-2 sm:gap-6 justify-center">
-        {children}
-      </motion.div>
-    </motion.div>
-  );
-}
-
-/* ─── Scene 3 — The Squad Sheet: pinned broadcast lineup reveal ──────────── */
+/* ─── Scene 3: the starting eleven, on a floodlit pitch ─────────────────── */
 export default function SquadSheet() {
-  const [selectedFormation, setSelectedFormation] = useState<FormationKey>("4-3-3");
-  const [selectedRole, setSelectedRole] = useState<string | null>("ML/AI");
-  const sectionRef = useRef<HTMLElement>(null);
+  const [formation, setFormation] = useState<FormationKey>("4-3-3");
+  const [role, setRole] = useState("ML/AI");
+  const boardRef = useRef<HTMLDivElement>(null);
+  const reduced = usePrefersReducedMotion();
+  const wide = useMediaQuery("(min-width: 768px)");
+  const cam = wide ? WIDE : TALL;
 
-  const progress = useSectionProgress(sectionRef);
+  // The pitch tips back and the team walks on with the scroll, so scrolling
+  // up plays the same entrance in reverse.
+  const scrolled = useBandProgress(boardRef, 0.96, 0.94);
+  const entrance = useTransform(scrolled, (v) => (reduced ? 1 : v));
+  const tilt = useTransform(entrance, [0, 0.5], [12, cam.tilt]);
+  const turf = useTransform(entrance, [0, 0.22], [0, 1]);
+  const { top, height, spread } = boardMetrics(cam);
+  const headroom = wide ? 0.05 : 0.09;
+  const rows = formations[formation];
 
-  // Camera choreography: title compresses, pitch tilts down from a
-  // broadcast angle, right panel slides in once the lineup is out
-  const titleScale = useTransform(progress, [0, 0.16], [1.9, 1]);
-  const titleYvh = useTransform(progress, [0, 0.16], ["16vh", "0vh"]);
-  const kickerOpacity = useTransform(progress, [0.1, 0.2], [0, 1]);
-  const pitchRotateX = useTransform(progress, [0.06, 0.44], [52, 0]);
-  const pitchOpacity = useTransform(progress, [0.06, 0.24], [0, 1]);
-  const pitchScale = useTransform(progress, [0.06, 0.44], [0.9, 1]);
-  const panelOpacity = useTransform(progress, [0.5, 0.66], [0, 1]);
-  const panelX = useTransform(progress, [0.5, 0.66], [40, 0]);
-
-  const rows = formations[selectedFormation];
-  const selectedPlayer =
-    rows.flat().find((p) => p.role === selectedRole) ?? null;
-
-  // Row reveal windows: back line first (GK at rows.length-1), attack last
-  const rowWindow = (rowIdx: number): [number, number] => {
-    const order = rows.length - 1 - rowIdx;
-    const start = 0.3 + order * 0.09;
-    return [start, start + 0.12];
-  };
+  const placed = rows.flatMap((row, r) => {
+    // Rows run attack → keeper; spread them from the far box to the near goal.
+    const y = r === rows.length - 1 ? 0.93 : 0.17 + (r / (rows.length - 1)) * 0.78;
+    return row.map((player, i) => {
+      const width = row.length > 4 ? 0.86 : row.length === 4 ? 0.8 : row.length === 3 ? 0.66 : 0.34;
+      const x = row.length === 1 ? 0.5 : 0.5 - width / 2 + (i / (row.length - 1)) * width;
+      // Forwards first: their end of the pitch is the first to scroll into view
+      const order = rows.slice(0, r).reduce((n, ahead) => n + ahead.length, 0) + i;
+      return { player, row: r, order, ...project(cam, x, y) };
+    });
+  });
+  const selected = placed.find((p) => p.player.role === role)?.player as Player;
 
   return (
     <section
-      id="squad-sheet"
-      ref={sectionRef}
-      className="relative h-[280vh]"
-      style={{ background: "var(--color-pitch)" }}
+      id="squad"
+      className="relative overflow-hidden px-[var(--gutter)] pt-[14vh] pb-[16vh]"
+      style={{ background: "linear-gradient(to bottom, #0A0A0A 0%, #1A4522 20%, #123018 42%, #0C1A0C 80%, #060A06 100%)" }}
     >
-      <div className="sticky top-0 h-screen overflow-hidden flex flex-col items-center justify-center px-4 sm:px-8 pt-16 pb-6">
-        {/* Floodlight from above */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 65% 40% at 50% 0%, rgba(201,147,58,0.10) 0%, transparent 70%)",
-          }}
-        />
-
-        {/* Title — announced huge, then settles into the header slot */}
-        <motion.div
-          className="relative z-10 text-center mb-5"
-          style={{ scale: titleScale, y: titleYvh }}
-        >
-          <motion.p
-            className="font-[var(--font-mono)] text-[10px] sm:text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase mb-2"
-            style={{ opacity: kickerOpacity }}
-          >
-            03 · The Squad Sheet · Tonight&rsquo;s Lineup
-          </motion.p>
-          <h2 className="font-[var(--font-display)] text-4xl sm:text-6xl font-bold text-[var(--color-chalk)] uppercase tracking-tight leading-none">
-            Starting <span className="text-stroke-gold">XI</span>
+      <div className="mx-auto grid max-w-[1500px] gap-x-12 gap-y-10 lg:grid-cols-[minmax(300px,0.75fr)_minmax(0,1.7fr)] lg:items-center">
+        <div className="lg:self-start lg:pt-6">
+          <h2 className="poster type-1 text-chalk">
+            Starting eleven
           </h2>
-        </motion.div>
+          <p className="mt-4 text-lg text-[rgba(240,237,230,0.86)]">
+            My skills as a lineup. Pick a player to see the tools.
+          </p>
+          <div
+            className="mt-6 flex flex-wrap gap-x-5 gap-y-1 lg:justify-between lg:gap-x-2"
+            role="group"
+            aria-label="Formation"
+          >
+            {formationOptions.map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={f === formation}
+                onClick={() => setFormation(f)}
+                className={`label min-h-11 border-b-2 text-xl tabular-nums lg:text-lg 2xl:text-xl transition-colors ${
+                  f === formation
+                    ? "border-accent-gold text-accent-gold"
+                    : "border-transparent text-[rgba(240,237,230,0.72)] hover:text-chalk"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
 
-        {/* Board: pitch left, control room right */}
-        <div className="relative z-10 w-full max-w-5xl flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(300px,1fr)] gap-5 lg:gap-10 items-center">
-          {/* The pitch — tilts down from broadcast camera angle */}
+          <div className="mt-8 hidden lg:block min-h-[15rem]" aria-live="polite">
+            <Report player={selected} />
+          </div>
+        </div>
+
+        <div
+          ref={boardRef}
+          className="relative mx-auto"
+          style={{ width: `${100 / spread}%`, aspectRatio: `1 / ${height + headroom}`, containerType: "inline-size" }}
+        >
+          {/* Turf */}
           <motion.div
-            className="relative mx-auto h-[40vh] sm:h-[48vh] lg:h-[64vh] aspect-[3/4] max-w-full border border-[rgba(201,147,58,0.3)]"
+            aria-hidden="true"
+            className="absolute inset-x-0"
             style={{
-              rotateX: pitchRotateX,
-              opacity: pitchOpacity,
-              scale: pitchScale,
-              transformPerspective: 1400,
-              background:
-                "repeating-linear-gradient(0deg, #0C1A0C 0px, #0C1A0C 48px, #0E1F0E 48px, #0E1F0E 96px)",
-              boxShadow:
-                "0 24px 80px rgba(0,0,0,0.55), inset 0 0 100px rgba(0,0,0,0.45)",
+              aspectRatio: `1 / ${cam.depth}`,
+              top: `${(-(top + cam.depth / 2) + headroom) * 100}cqw`,
+              transformPerspective: `${cam.distance * 100}cqw`,
+              backgroundImage:
+                "radial-gradient(ellipse 75% 65% at 50% 42%, rgba(214,255,190,0.26), transparent 72%), repeating-linear-gradient(to bottom, #2C7337 0 8.333%, #246330 8.333% 16.666%)",
+              boxShadow: "0 0 140px 30px rgba(60,140,70,0.22)",
+              rotateX: tilt,
+              opacity: turf,
             }}
           >
-            <PitchMarkings />
+            <PitchLines depth={cam.depth} />
+          </motion.div>
 
-            {/* Formation stamp — flashes on every switch */}
-            <AnimatePresence>
-              <motion.div
-                key={selectedFormation}
-                className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none"
-                initial={{ opacity: 0, scale: 1.4 }}
-                animate={{ opacity: [0, 0.9, 0], scale: [1.35, 1, 0.98] }}
-                transition={{ duration: 1.2, times: [0, 0.35, 1], ease: "easeOut" }}
+          {/* Players */}
+          {placed.map(({ player, row, order, x, y, scale }) => {
+            const lit = player.role === role;
+            const w = (wide ? 9.2 : 14) * (0.55 + scale * 0.45);
+            return (
+              <WalkOn
+                key={player.role}
+                entrance={entrance}
+                order={order}
+                type="button"
+                onClick={() => setRole(player.role)}
+                aria-pressed={lit}
+                aria-label={`${player.role}, number ${player.number}, ${player.position}`}
+                className="group absolute flex flex-col items-center"
+                style={{ width: `${wide ? 16 : 25}cqw`, marginLeft: `${wide ? -8 : -12.5}cqw`, zIndex: 20 - row }}
+                initial={false}
+                animate={{ left: `${x * 100}cqw`, top: `${(y - top + headroom) * 100 - w * 0.95}cqw` }}
+                transition={{ type: "spring", stiffness: 130, damping: 20 }}
               >
-                <span className="font-[var(--font-display)] font-bold text-6xl sm:text-7xl text-stroke-chalk">
-                  {selectedFormation}
-                </span>
-              </motion.div>
-            </AnimatePresence>
-
-            {/* Lineup — rows fly in with scroll, keeper first */}
-            <LayoutGroup>
-              <div className="absolute inset-0 z-10 flex flex-col justify-evenly items-center py-[4%]">
-                {rows.map((row, rowIdx) => (
-                  <FormationRow key={rowIdx} progress={progress} window={rowWindow(rowIdx)}>
-                    {row.map((player) => (
-                      <PlayerCard
-                        key={player.role}
-                        player={player}
-                        selected={selectedRole === player.role}
-                        onSelect={() =>
-                          setSelectedRole((cur) => (cur === player.role ? null : player.role))
-                        }
-                      />
-                    ))}
-                  </FormationRow>
-                ))}
-              </div>
-            </LayoutGroup>
-          </motion.div>
-
-          {/* Control room: formation switcher + scout dossier */}
-          <motion.div
-            className="w-full flex flex-col gap-4 min-h-0"
-            style={{ opacity: panelOpacity, x: panelX }}
-          >
-            <div className="flex flex-wrap gap-1 border border-[rgba(201,147,58,0.25)] bg-[rgba(10,10,10,0.5)] backdrop-blur-sm p-1 self-start max-w-full">
-              {formationOptions.map((formation) => {
-                const active = formation === selectedFormation;
-                return (
-                  <button
-                    key={formation}
-                    onClick={() => setSelectedFormation(formation)}
-                    className={`relative px-2.5 sm:px-3.5 py-1.5 font-[var(--font-mono)] text-[9px] sm:text-[11px] tracking-[0.15em] whitespace-nowrap transition-colors duration-200 ${
-                      active
-                        ? "text-[var(--color-gold)]"
-                        : "text-[var(--color-text-secondary)] hover:text-[var(--color-chalk)]"
+                <span
+                  className="relative block transition-transform duration-300 group-hover:-translate-y-1.5"
+                  style={{ width: `${w}cqw` }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-1/2 top-[88%] h-[26%] w-[150%] -translate-x-1/2 rounded-[50%] blur-[5px] transition-colors duration-300 ${
+                      lit ? "bg-[rgba(255,214,120,0.75)]" : "bg-[rgba(0,0,0,0.42)]"
                     }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="formation-pill"
-                        className="absolute inset-0 border border-[var(--color-gold)] bg-[rgba(201,147,58,0.12)]"
-                        transition={{ type: "spring", stiffness: 400, damping: 32 }}
-                      />
-                    )}
-                    <span className="relative z-10">{formation}</span>
-                  </button>
-                );
-              })}
-            </div>
+                  />
+                  <span className="relative block">
+                    <Shirt number={player.number} keeper={player.position === "GK"} lit={lit} />
+                  </span>
+                </span>
+                <span
+                  className={`relative mt-1 px-1.5 font-display font-bold leading-[1.05] text-center text-[clamp(0.8125rem,2.3cqw,1.375rem)] transition-colors ${
+                    lit ? "bg-accent-gold text-ink" : "text-chalk [text-shadow:0_1px_6px_rgba(0,0,0,0.75)]"
+                  }`}
+                >
+                  {player.role}
+                </span>
+              </WalkOn>
+            );
+          })}
+        </div>
 
-            <ScoutReport player={selectedPlayer} />
-          </motion.div>
+        <div className="lg:hidden min-h-[14rem]" aria-live="polite">
+          <Report player={selected} />
         </div>
       </div>
     </section>
+  );
+}
+
+/** A player's button. It steps onto the pitch when the scroll reaches its turn. */
+function WalkOn({
+  entrance,
+  order,
+  style,
+  ...props
+}: React.ComponentProps<typeof motion.button> & { entrance: MotionValue<number>; order: number }) {
+  const from = 0.34 + (order / 11) * 0.54;
+  const opacity = useTransform(entrance, [from, from + 0.1], [0, 1]);
+  const y = useTransform(entrance, [from, from + 0.12], [34, 0]);
+  return <motion.button {...props} style={{ ...style, opacity, y }} />;
+}
+
+function Report({ player }: { player: Player }) {
+  const stack = techStackByRole[player.role] ?? [];
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={player.role}
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8, transition: { duration: 0.12 } }}
+        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        className="border-t border-[rgba(240,237,230,0.3)] pt-5"
+      >
+        <h3 className="font-display text-3xl font-bold leading-none text-chalk">{player.role}</h3>
+        <p className="mt-3 max-w-[38ch] text-[rgba(240,237,230,0.82)] leading-relaxed">
+          {player.trait}.
+        </p>
+        <p className="label mt-4 max-w-[40ch] text-accent-gold text-lg leading-snug">
+          {stack.join(", ")}
+        </p>
+      </motion.div>
+    </AnimatePresence>
   );
 }

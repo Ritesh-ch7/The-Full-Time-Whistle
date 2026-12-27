@@ -1,116 +1,50 @@
-export type ProjectStatus = "Shipped" | "In Progress" | "Archived";
-
 export interface Project {
   id: string;
   name: string;
-  problem: string;
-  description: string;
   stack: string[];
-  status: ProjectStatus;
-  type: string[];
-  githubUrl?: string;
-  liveUrl?: string;
+  links: { label: string; href: string }[];
 }
 
-export const projects: Project[] = [
+export interface FeaturedProject extends Project {
+  /** One plain line on what it does. */
+  summary: string;
+}
+
+const gh = (repo: string) => `https://github.com/Ritesh-ch7/${repo}`;
+
+/** The three projects that get a sector of the lap each. */
+export const featured: FeaturedProject[] = [
   {
-    id: "01",
-    name: "The-Full-Time-Whistle",
-    problem: "Personal Brand with Storytelling",
-    description:
-      "My personal portfolio built with a sports-driven narrative and immersive scene-based design.",
-    stack: ["TypeScript", "Next.js", "Tailwind", "Framer Motion"],
-    status: "In Progress",
-    type: ["Web", "TypeScript"],
-    githubUrl: "https://github.com/Ritesh-ch7/The-Full-Time-Whistle",
+    id: "speech-emotion",
+    name: "Speech Emotion Recognition",
+    summary: "Sorts a voice clip into one of eight emotions, from calm to fearful.",
+    stack: ["Python", "Keras", "Librosa", "scikit-learn"],
+    links: [{ label: "View on GitHub", href: gh("Speech_Emotion_Recognition") }],
   },
   {
-    id: "02",
-    name: "OneStoreFrontend",
-    problem: "Smooth Storefront Experience",
-    description:
-      "Frontend application for the OneStore platform focused on delivering a clean e-commerce user journey.",
-    stack: ["JavaScript", "Frontend", "UI"],
-    status: "Shipped",
-    type: ["Web"],
-    githubUrl: "https://github.com/Ritesh-ch7/OneStoreFrontend",
-  },
-  {
-    id: "03",
+    id: "onestore",
     name: "OneStore",
-    problem: "Store Operations and Logic",
-    description:
-      "Core backend and service logic for the OneStore ecosystem.",
-    stack: ["Python", "API", "Backend"],
-    status: "Shipped",
-    type: ["Python"],
-    githubUrl: "https://github.com/Ritesh-ch7/OneStore",
+    summary: "File storage with a dashboard that counts every download.",
+    stack: ["FastAPI", "AWS S3", "React", "Auth0"],
+    links: [
+      { label: "Backend", href: gh("OneStore") },
+      { label: "Frontend", href: gh("OneStoreFrontend") },
+    ],
   },
   {
-    id: "04",
-    name: "Speech_Emotion_Recognition",
-    problem: "Understanding Emotions in Speech",
-    description:
-      "Machine learning project for classifying human emotion from speech using real-time and stored audio.",
-    stack: ["Python", "ML", "Audio", "Jupyter"],
-    status: "Shipped",
-    type: ["ML", "Python"],
-    githubUrl: "https://github.com/Ritesh-ch7/Speech_Emotion_Recognition",
-  },
-  {
-    id: "05",
-    name: "Face_Detection",
-    problem: "Detecting Faces in Real Time",
-    description:
-      "Computer vision notebook project for face detection experimentation and learning.",
-    stack: ["Python", "ML", "Computer Vision", "Jupyter"],
-    status: "Shipped",
-    type: ["ML", "Python"],
-    githubUrl: "https://github.com/Ritesh-ch7/Face_Detection",
-  },
-  {
-    id: "06",
-    name: "Address_Book",
-    problem: "Simple Contact Management",
-    description:
-      "Java-based address book application to manage contacts and address information.",
-    stack: ["Java", "GUI"],
-    status: "Shipped",
-    type: ["Web"],
-    githubUrl: "https://github.com/Ritesh-ch7/Address_Book",
-  },
-  {
-    id: "07",
-    name: "TIC_TAC_TOE",
-    problem: "Classic Game, Better UX",
-    description:
-      "GUI-based Tic Tac Toe game developed in Python.",
-    stack: ["Python", "GUI"],
-    status: "Shipped",
-    type: ["Python"],
-    githubUrl: "https://github.com/Ritesh-ch7/TIC_TAC_TOE",
-  },
-  {
-    id: "08",
-    name: "Encrypt_Decrypt",
-    problem: "Secure Message Handling",
-    description:
-      "GUI utility to encrypt and decrypt user messages.",
-    stack: ["Python", "Security", "GUI"],
-    status: "Shipped",
-    type: ["Python"],
-    githubUrl: "https://github.com/Ritesh-ch7/Encrypt_Decrypt",
-  },
-  {
-    id: "09",
-    name: "The-WORDLE-game",
-    problem: "Word Puzzle Gameplay",
-    description:
-      "Wordle-inspired GUI game implemented in Python.",
-    stack: ["Python", "Game", "GUI"],
-    status: "Shipped",
-    type: ["Python"],
-    githubUrl: "https://github.com/Ritesh-ch7/The-WORDLE-game",
+    id: "full-time-whistle",
+    name: "The Full Time Whistle",
+    summary: "This website, including the race you're watching.",
+    stack: ["Next.js", "TypeScript", "Three.js", "GSAP"],
+    links: [{ label: "View on GitHub", href: gh("The-Full-Time-Whistle") }],
   },
 ];
 
+/** Everything else, listed under the race. */
+export const more: Project[] = [
+  { id: "face-detection", name: "Face Detection", stack: ["Python", "Computer vision"], links: [{ label: "GitHub", href: gh("Face_Detection") }] },
+  { id: "wordle", name: "Wordle", stack: ["Python", "GUI"], links: [{ label: "GitHub", href: gh("The-WORDLE-game") }] },
+  { id: "encrypt-decrypt", name: "Encrypt Decrypt", stack: ["Python", "GUI"], links: [{ label: "GitHub", href: gh("Encrypt_Decrypt") }] },
+  { id: "address-book", name: "Address Book", stack: ["Java", "GUI"], links: [{ label: "GitHub", href: gh("Address_Book") }] },
+  { id: "tic-tac-toe", name: "Tic Tac Toe", stack: ["Python", "GUI"], links: [{ label: "GitHub", href: gh("TIC_TAC_TOE") }] },
+];

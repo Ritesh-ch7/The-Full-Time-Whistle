@@ -23,6 +23,14 @@
   --color-accent-gold:     #D4A843;
   --color-grass-line:      #1E3A1E;
   --color-f1-red:          #E10600;  /* Start lights, race-control accents */
+  --color-arsenal:         #C8141E;  /* Shirt red — lit version of cannon */
+  --color-turf:            #1F5428;  /* Pitch under floodlights */
+  --color-asphalt:         #08080A;  /* Race-half background */
+  --color-paper:           #ECE5D6;  /* Newsprint */
+  --color-ink:             #17130F;  /* Print on newsprint */
+
+  /* Shared page gutter: grows on wide screens so every scene shares one left edge */
+  --gutter: max(clamp(1.25rem, 4vw, 4rem), (100vw - 1500px) / 2);
 }
 
 /* ─── Tailwind v4 Theme Tokens ────────────────────────────────────────────── */
@@ -39,6 +47,11 @@
   --color-accent-gold:     var(--color-accent-gold);
   --color-grass-line:      var(--color-grass-line);
   --color-f1-red:          var(--color-f1-red);
+  --color-arsenal:         var(--color-arsenal);
+  --color-turf:            var(--color-turf);
+  --color-asphalt:         var(--color-asphalt);
+  --color-paper:           var(--color-paper);
+  --color-ink:             var(--color-ink);
   --color-text-primary:    var(--color-text-primary);
   --color-text-secondary:  var(--color-text-secondary);
   --color-text-dark:       var(--color-text-dark);
@@ -72,7 +85,7 @@ html.lenis body {
 body {
   background: var(--color-pitch);
   color: var(--color-text-primary);
-  font-family: var(--font-body);
+  @apply font-body;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -98,21 +111,13 @@ body {
 }
 
 /* ─── Film grain overlay ──────────────────────────────────────────────────── */
-@keyframes grain-shift {
-  0%, 100% { transform: translate(0, 0); }
-  20%      { transform: translate(-4%, 3%); }
-  40%      { transform: translate(3%, -5%); }
-  60%      { transform: translate(-3%, -2%); }
-  80%      { transform: translate(4%, 4%); }
-}
 .grain {
   position: fixed;
   inset: -10%;
   z-index: 90;
   pointer-events: none;
-  opacity: 0.05;
+  opacity: 0.06;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: grain-shift 0.9s steps(5) infinite;
 }
 
 /* ─── Marquee strip ───────────────────────────────────────────────────────── */
@@ -130,7 +135,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .grain { animation: none; }
   .marquee-track { animation-duration: 120s; }
 }
 
@@ -151,7 +155,7 @@ body {
 
 /* ─── Press Box: Article prose ────────────────────────────────────────────── */
 .press-prose {
-  font-family: var(--font-body);
+  @apply font-body;
   color: var(--color-text-primary);
   font-size: 1.0625rem;
   line-height: 1.85;
@@ -160,7 +164,7 @@ body {
 /* h1 & h2 — big display headings */
 .press-prose h1,
 .press-prose h2 {
-  font-family: var(--font-display);
+  @apply font-display;
   font-weight: 700;
   color: var(--color-chalk);
   line-height: 1.15;
@@ -174,7 +178,7 @@ body {
 /* h3 & h4 — section headings, body font so they contrast with h1/h2 */
 .press-prose h3,
 .press-prose h4 {
-  font-family: var(--font-body);
+  @apply font-body;
   font-weight: 600;
   color: var(--color-chalk);
   line-height: 1.35;
@@ -223,13 +227,13 @@ body {
   padding: 1.25rem 1.5rem;
   overflow-x: auto;
   margin: 1.75rem 0;
-  font-family: var(--font-mono);
+  @apply font-mono;
   font-size: 0.84rem;
   line-height: 1.65;
   color: var(--color-chalk);
 }
 .press-prose code {
-  font-family: var(--font-mono);
+  @apply font-mono;
   font-size: 0.84em;
   background: rgba(201,147,58,0.1);
   color: var(--color-gold);
@@ -253,7 +257,7 @@ body {
   border: 1px solid rgba(201,147,58,0.12);
 }
 .press-prose figcaption {
-  font-family: var(--font-mono);
+  @apply font-mono;
   font-size: 0.78rem;
   color: var(--color-text-secondary);
   margin-top: 0.6rem;
@@ -273,3 +277,77 @@ body {
 }
 
 
+
+/* ─── Shared type ─────────────────────────────────────────────────────────── */
+.poster {
+  @apply font-display;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 0.82;
+  letter-spacing: -0.015em;
+}
+/* One scale for the whole page: the name, a section, an item. */
+.type-hero { font-size: clamp(3.9rem, 2.2rem + 7.4vw, 9.5rem); }
+.type-1    { font-size: clamp(2.6rem, 1.9rem + 2.7vw, 4.75rem); line-height: 0.92; }
+.type-2    { font-size: clamp(1.9rem, 1.55rem + 1.3vw, 2.9rem); line-height: 0.96; }
+.label {
+  @apply font-display;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-amber);
+  outline-offset: 4px;
+}
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  background: var(--color-chalk);
+  color: var(--color-ink);
+}
+.skip-link:focus { top: 1rem; }
+
+/* ─── Hero: the floodlights come on, then the name walks out ──────────────── */
+@keyframes floodlights {
+  0%   { opacity: 1; }
+  22%  { opacity: 1; }
+  30%  { opacity: 0.62; }
+  46%  { opacity: 0.7; }
+  60%  { opacity: 0.28; }
+  72%  { opacity: 0.34; }
+  100% { opacity: 0; }
+}
+@keyframes rise {
+  from { transform: translateY(108%); }
+  to   { transform: translateY(0); }
+}
+@keyframes settle {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: none; }
+}
+.floodlights { animation: floodlights 2.2s ease-out both; }
+.rise   { animation: rise 1.15s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.settle { animation: settle 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* ─── Links that underline from the left ──────────────────────────────────── */
+.sweep {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
+  transition: background-size 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sweep:hover, .sweep:focus-visible, a:hover > .sweep, a:focus-visible > .sweep { background-size: 100% 2px; }
+
+/* ─── Team radio: the voice trace ─────────────────────────────────────────── */
+@keyframes voice { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+.voice-bar { transform-origin: bottom; animation: voice 1.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .floodlights { animation: none; opacity: 0; }
+  .rise, .settle, .voice-bar { animation: none; }
+}

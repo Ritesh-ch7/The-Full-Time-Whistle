@@ -1,148 +1,151 @@
 "use client";
 
-import { useRef } from "react";
-import { motion, useMotionValueEvent } from "framer-motion";
-import TacticCards from "@/components/scenes/TacticCards";
-import { useViewportProgress } from "@/lib/useSectionProgress";
+import { useEffect, useRef, useState } from "react";
+import TacticCards, { bays } from "@/components/scenes/TacticCards";
+import { loadWhenQuiet, type Quiet } from "@/lib/loadWhenQuiet";
+import { usePrefersReducedMotion } from "@/lib/useMediaQuery";
+import { useReplay } from "@/lib/useReplay";
+import type { GarageEngine } from "@/lib/garage/engine";
+import type { CarPart } from "@/lib/race/car";
 
-/* ─── The racing line — a gold circuit ribbon that draws with scroll,
-       with a car-dot lapping it as you read ─────────────────────────── */
-function RacingLine({ sectionRef }: { sectionRef: React.RefObject<HTMLElement | null> }) {
-  const progress = useViewportProgress(sectionRef);
-  const pathRef = useRef<SVGPathElement>(null);
-  const dotRef = useRef<SVGCircleElement>(null);
+/** Sitting flush against the edge of the screen doesn't count as visible. */
+const OFF_EDGE = { rootMargin: "-2px 0px" };
 
-  useMotionValueEvent(progress, "change", (v) => {
-    const path = pathRef.current;
-    const dot = dotRef.current;
-    if (!path || !dot) return;
-    const len = path.getTotalLength();
-    const pt = path.getPointAtLength(Math.min(0.999, v) * len);
-    dot.setAttribute("cx", String(pt.x));
-    dot.setAttribute("cy", String(pt.y));
-  });
-
-  return (
-    <div className="hidden lg:block absolute left-8 xl:left-16 top-0 bottom-0 w-24 pointer-events-none" aria-hidden="true">
-      <svg viewBox="0 0 96 1000" preserveAspectRatio="none" className="w-full h-full">
-        {/* Start/finish checker */}
-        <g opacity="0.5">
-          {[0, 1, 2, 3].map((i) => (
-            <rect
-              key={i}
-              x={40 + (i % 2) * 8}
-              y={8 + Math.floor(i / 2) * 8}
-              width="8"
-              height="8"
-              fill={(i === 0 || i === 3) ? "#C9933A" : "transparent"}
-              stroke="rgba(201,147,58,0.5)"
-              strokeWidth="0.5"
-            />
-          ))}
-        </g>
-        {/* Ghost of the full circuit */}
-        <path
-          d="M 48 28 C 20 140, 76 220, 48 340 S 16 520, 48 640 S 80 820, 48 972"
-          fill="none"
-          stroke="rgba(201,147,58,0.15)"
-          strokeWidth="1.5"
-        />
-        {/* The lap being driven — draws with scroll */}
-        <motion.path
-          ref={pathRef}
-          d="M 48 28 C 20 140, 76 220, 48 340 S 16 520, 48 640 S 80 820, 48 972"
-          fill="none"
-          stroke="var(--color-gold)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          style={{ pathLength: progress }}
-        />
-        {/* The car */}
-        <circle
-          ref={dotRef}
-          cx="48"
-          cy="28"
-          r="4"
-          fill="var(--color-amber)"
-          style={{ filter: "drop-shadow(0 0 6px rgba(232,160,32,0.9))" }}
-        />
-      </svg>
-    </div>
-  );
-}
-
-/* ─── Scene 05 — The Garage: skills as the machinery, black & gold ─────── */
+/* ─── Scene 5: the garage. Every skill is a part of the car ─────────────── */
 export default function ProfessionalExperience() {
-  const sectionRef = useRef<HTMLElement>(null);
+  const reduced = usePrefersReducedMotion();
+  const [part, setPart] = useState<CarPart>("cover");
+  const [live, setLive] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const markerRefs = useRef<Partial<Record<CarPart, HTMLButtonElement | null>>>({});
+  const engineRef = useRef<GarageEngine | null>(null);
+  const open = useReplay(stageRef, 0.45);
+
+  // Set the car up ahead of time; draw only while it's on screen
+  useEffect(() => {
+    const stage = stageRef.current;
+    const canvas = canvasRef.current;
+    if (!stage || !canvas) return;
+    let cancelled = false;
+    let visible = false;
+
+    const load = async (quiet: Quiet) => {
+      try {
+        const { GarageEngine } = await import("@/lib/garage/engine");
+        await document.fonts.ready;
+        await quiet();
+        if (cancelled) return;
+        const engine = new GarageEngine(canvas, reduced);
+        engineRef.current = engine;
+        await engine.ready(quiet);
+        if (cancelled) return;
+        engine.onMarkers = (m) =>
+          bays.forEach(({ part: p }) => {
+            const el = markerRefs.current[p];
+            if (el) el.style.transform = `translate(${m[p].x}px, ${m[p].y}px)`;
+          });
+        engine.setVisible(visible);
+        setLive(true);
+      } catch (error) {
+        // No WebGL: the skills list stands on its own.
+        console.warn("Garage scene unavailable, showing the list only.", error);
+      }
+    };
+
+    const cancelLoad = loadWhenQuiet(stage, load, 400);
+    const onScreen = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      engineRef.current?.setVisible(visible);
+    }, OFF_EDGE);
+    onScreen.observe(stage);
+    const ro = new ResizeObserver(() => engineRef.current?.resize());
+    ro.observe(canvas);
+
+    return () => {
+      cancelled = true;
+      cancelLoad();
+      onScreen.disconnect();
+      ro.disconnect();
+      engineRef.current?.dispose();
+      engineRef.current = null;
+      setLive(false);
+    };
+  }, [reduced]);
+
+  useEffect(() => {
+    if (live) engineRef.current?.select(part);
+  }, [live, part]);
+  useEffect(() => {
+    if (live) engineRef.current?.setOpen(open);
+  }, [live, open]);
+
+  const onPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (reduced || e.pointerType !== "mouse") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    engineRef.current?.point(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1);
+  };
 
   return (
     <section
-      id="kickoff"
-      ref={sectionRef}
-      className="relative min-h-screen py-28 overflow-hidden bg-[var(--color-tunnel)]"
+      id="work"
+      onPointerMove={onPointerMove}
+      className="relative overflow-hidden bg-asphalt lg:min-h-[max(100svh,40rem)]"
     >
-      {/* Gold floodlight */}
-      <div
-        className="absolute top-0 left-0 right-0 h-64 pointer-events-none"
-        style={{
-          background:
-            "radial-gradient(ellipse 70% 100% at 50% 0%, rgba(201,147,58,0.10) 0%, transparent 80%)",
-        }}
-      />
-
-      <RacingLine sectionRef={sectionRef} />
-
-      <div className="relative z-10 max-w-4xl mx-auto px-6 sm:px-10 lg:pl-24 xl:pl-16">
-        {/* Header */}
-        <motion.div
-          className="mb-6"
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
+      <div ref={stageRef} className="relative h-[58svh] lg:absolute lg:inset-0 lg:h-auto">
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full transition-opacity duration-500"
+          style={{ opacity: live ? 1 : 0 }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-[linear-gradient(to_bottom,#08080A,transparent_22%,transparent_78%,#08080A)] lg:bg-[linear-gradient(to_bottom,#08080A,transparent_18%,transparent_84%,#08080A),linear-gradient(to_right,#08080A_10%,rgba(8,8,10,0.88)_32%,transparent_50%)]"
+        />
+        {/* The same choice as the list, made on the car itself */}
+        <div
+          aria-hidden="true"
+          className={`transition-opacity duration-700 ${live && open ? "opacity-100 delay-1000" : "opacity-0"}`}
         >
-          <div className="flex items-baseline gap-4 mb-4">
-            <span className="font-[var(--font-display)] font-bold text-stroke-gold tracking-tight text-3xl sm:text-4xl">
-              05
-            </span>
-            <p className="font-[var(--font-mono)] text-[10px] sm:text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase">
-              The Garage — Race Craft, Built In-House
-            </p>
-            <div className="h-px flex-1 bg-[rgba(201,147,58,0.25)]" />
-          </div>
-          <h2 className="font-[var(--font-display)] text-5xl sm:text-7xl font-bold text-[var(--color-chalk)] uppercase tracking-tight leading-none">
-            The <span className="text-stroke-gold">Garage</span>
-          </h2>
-        </motion.div>
+          {bays.map(({ part: p, name }) => (
+            <button
+              key={p}
+              type="button"
+              tabIndex={-1}
+              ref={(el) => {
+                markerRefs.current[p] = el;
+              }}
+              onClick={() => setPart(p)}
+              className="group absolute left-0 top-0 z-10"
+            >
+              <span className="absolute -left-6 -top-6 flex size-12 items-center justify-center">
+                <span
+                  className={`size-3.5 rounded-full border-2 transition-all duration-300 group-hover:scale-125 ${
+                    p === part ? "border-accent-gold bg-accent-gold" : "border-chalk bg-[rgba(8,8,10,0.7)]"
+                  }`}
+                />
+              </span>
+              <span
+                className={`label absolute bottom-3.5 left-0 -translate-x-1/2 whitespace-nowrap px-1.5 transition-colors ${
+                  p === part ? "bg-accent-gold text-ink" : "text-chalk [text-shadow:0_1px_6px_#000]"
+                }`}
+              >
+                {name}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-        {/* Constructor plate — one quiet line, black & gold livery */}
-        <motion.p
-          className="font-[var(--font-mono)] text-[10px] tracking-[0.3em] text-[var(--color-text-secondary)] uppercase mb-16"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.15 }}
-        >
-          Constructor: Ritesh &nbsp;·&nbsp; Livery: Black &amp; Gold &nbsp;·&nbsp; Season 2025/26
-        </motion.p>
-
-        {/* The four rounds */}
-        <TacticCards />
-
-        {/* Pit exit — out of the garage, into the season review */}
-        <motion.div
-          className="mt-20 flex items-center gap-4"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-        >
-          <div className="h-px flex-1 bg-[rgba(201,147,58,0.25)]" />
-          <p className="font-[var(--font-mono)] text-[9px] tracking-[0.3em] uppercase text-[var(--color-text-secondary)] whitespace-nowrap">
-            Pit exit · The season so far
+      <div className="pointer-events-none relative px-[var(--gutter)] pb-[8vh] lg:flex lg:min-h-[max(100svh,40rem)] lg:flex-col lg:justify-center lg:pt-[12vh]">
+        <div className="pointer-events-auto lg:w-[min(34%,29rem)]">
+          <h2 className="poster type-1 text-chalk">The garage</h2>
+          <p className="mt-4 mb-6 text-lg text-[rgba(240,237,230,0.86)]">
+            What I build with those skills, part by part.
           </p>
-          <div className="h-px flex-1 bg-[rgba(201,147,58,0.25)]" />
-        </motion.div>
+          <TacticCards selected={part} onSelect={setPart} />
+        </div>
       </div>
     </section>
   );

@@ -63,7 +63,7 @@ export default function StartLights({ caption }: { caption: string }) {
           initial={{ opacity: 0, y: 8 }}
           animate={lightsOut ? { opacity: 1, y: 0 } : {}}
           transition={{ duration: 0.5, ease: "easeOut" }}
-          className="font-[var(--font-mono)] text-[10px] tracking-[0.35em] uppercase text-[var(--color-gold)]"
+          className="font-mono text-[10px] tracking-[0.35em] uppercase text-[var(--color-gold)]"
         >
           {caption}
         </motion.p>

@@ -35,9 +35,9 @@ export default async function ArticlePage({ params }: { params: Params }) {
       <div className="max-w-3xl mx-auto mb-10">
         <Link
           href="/#press-box"
-          className="inline-flex items-center gap-2 font-[var(--font-mono)] text-xs tracking-[0.2em] uppercase text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors duration-200"
+          className="inline-flex items-center gap-2 label text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors duration-200"
         >
-          ← Back to Press Box
+          ← Back to the press box
         </Link>
       </div>
 
@@ -47,27 +47,27 @@ export default async function ArticlePage({ params }: { params: Params }) {
           <div className="flex flex-wrap gap-2 mb-6">
             {article.categories.map((cat) => (
               <span
-                key={cat}
-                className="font-[var(--font-mono)] text-[10px] tracking-[0.15em] uppercase px-2 py-0.5 rounded-sm text-[var(--color-gold)] bg-[rgba(201,147,58,0.1)] border border-[rgba(201,147,58,0.2)]"
+                key={cat.replace(/-/g, " ")}
+                className="label text-base px-2.5 py-1 text-[var(--color-gold)] bg-[rgba(201,147,58,0.1)] border border-[rgba(201,147,58,0.2)]"
               >
-                {cat}
+                {cat.replace(/-/g, " ")}
               </span>
             ))}
           </div>
         )}
 
         {/* Title */}
-        <h1 className="font-[var(--font-display)] text-4xl sm:text-6xl font-bold text-[var(--color-chalk)] leading-tight mb-4">
+        <h1 className="font-display text-4xl sm:text-6xl font-bold text-[var(--color-chalk)] leading-tight mb-4">
           {article.title}
         </h1>
 
         {/* Byline */}
         <div className="flex items-center gap-4 mb-8 pb-8 border-b border-[rgba(201,147,58,0.2)]">
-          <time className="font-[var(--font-mono)] text-sm text-[var(--color-text-secondary)]">
+          <time className="font-mono text-sm text-[var(--color-text-secondary)]">
             {article.pubDate}
           </time>
           <span className="text-[var(--color-text-secondary)] opacity-30">·</span>
-          <span className="font-[var(--font-mono)] text-sm text-[var(--color-text-secondary)]">
+          <span className="font-mono text-sm text-[var(--color-text-secondary)]">
             Ritesh Chintakindi
           </span>
         </div>
@@ -84,7 +84,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
             href={article.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 font-[var(--font-mono)] text-xs tracking-[0.2em] uppercase text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors duration-200"
+            className="inline-flex items-center gap-2 label text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors duration-200"
           >
             Read on Medium ↗
           </a>
