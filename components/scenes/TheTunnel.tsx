@@ -5,8 +5,8 @@ import { useBandProgress } from "@/lib/useSectionProgress";
 
 const heading = "I build things that learn.";
 const paragraphs = [
-  "I'm an AI engineer, a job where three days of debugging can end like a last-minute winner.",
-  "Away from the desk it's football and F1: the tactics, the data, the margins.",
+  "I'm an AI engineer. Most days that means finding out why something that worked yesterday doesn't work today.",
+  "On weekends I'm a football manager and an F1 strategist, both from my sofa.",
 ];
 
 const UNLIT = 0.16;

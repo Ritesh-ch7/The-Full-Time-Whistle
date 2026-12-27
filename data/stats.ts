@@ -14,5 +14,5 @@ export const technicalStats: Stat[] = [
   { label: "Years in ML", value: "3" },
   { label: "“It Works on My Machine”", value: "100", suffix: "%" },
   { label: "Models That Worked First Time", value: "0" },
-  { label: "Cups of Chai", value: "∞" },
+  { label: "Cups of Coffee", value: "∞" },
 ];
