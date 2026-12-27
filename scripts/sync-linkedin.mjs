@@ -3,7 +3,7 @@
  *
  * Fetches Ritesh's LinkedIn profile via Proxycurl and writes career.json.
  * Run locally:  PROXYCURL_API_KEY=xxx node scripts/sync-linkedin.mjs
- * Run in CI:    Triggered weekly by .github/workflows/sync-career.yml
+ * Not scheduled. career.json is edited by hand, and running this overwrites it.
  *
  * Sign up for a free Proxycurl key at https://nubela.co/proxycurl
  * Store it as a GitHub secret named PROXYCURL_API_KEY.

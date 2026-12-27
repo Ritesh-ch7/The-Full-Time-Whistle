@@ -1,249 +1,298 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useTransform } from "framer-motion";
-import { projects, type Project } from "@/data/projects";
-import { useSectionProgress } from "@/lib/useSectionProgress";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import TeamRadio from "@/components/ui/TeamRadio";
+import { featured, more, type FeaturedProject } from "@/data/projects";
+import { loadWhenQuiet, type Quiet } from "@/lib/loadWhenQuiet";
+import { usePrefersReducedMotion } from "@/lib/useMediaQuery";
+import type { RaceEngine, RaceState } from "@/lib/race/engine";
 
-/* ─── Circuit library — every round gets its own track layout ───────────── */
-const circuits = [
-  {
-    type: "Street Circuit",
-    laps: 57,
-    km: "5.412",
-    path: "M 24 96 L 18 40 Q 17 30 27 30 L 58 34 Q 66 35 66 27 L 66 22 Q 66 14 74 15 L 96 22 Q 104 25 102 33 L 92 62 Q 90 69 97 72 L 100 74 Q 107 78 102 85 L 92 98 Q 88 104 80 101 L 32 102 Q 24 103 24 96 Z",
-  },
-  {
-    type: "Power Circuit",
-    laps: 53,
-    km: "5.793",
-    path: "M 20 100 L 20 30 Q 20 22 28 22 L 88 22 Q 96 22 96 30 L 96 46 L 84 52 L 96 58 L 96 90 Q 96 100 86 100 Z",
-  },
-  {
-    type: "Flowing Circuit",
-    laps: 44,
-    km: "7.004",
-    path: "M 30 104 Q 14 100 18 84 L 30 48 Q 34 36 46 40 L 60 46 Q 70 50 74 40 L 78 26 Q 82 14 94 20 Q 106 26 100 38 L 84 88 Q 78 104 62 100 Z",
-  },
-  {
-    type: "Technical Circuit",
-    laps: 53,
-    km: "5.807",
-    path: "M 26 90 Q 14 84 20 72 L 34 48 Q 40 38 52 42 L 66 48 Q 76 52 80 42 L 84 32 Q 90 18 102 26 Q 110 32 104 44 L 94 66 Q 88 78 96 84 Q 102 90 94 96 L 60 106 Q 40 110 26 90 Z",
-  },
-  {
-    type: "High-Speed Circuit",
-    laps: 58,
-    km: "5.278",
-    path: "M 22 76 Q 14 60 26 50 L 52 30 Q 62 22 74 26 L 96 36 Q 108 42 102 54 L 88 84 Q 82 96 68 94 L 34 88 Q 24 86 22 76 Z",
-  },
+gsap.registerPlugin(useGSAP);
+
+/* Scroll script for the race, as fractions of the pinned section. */
+const FIRST_LIGHT = 0.02;
+const LIGHTS_OUT = 0.15;
+const SECTORS: [number, number][] = [
+  [0.245, 0.46],
+  [0.495, 0.71],
+  [0.745, 0.97],
 ];
 
-/* ─── One Grand Prix on the calendar ─────────────────────────────────────── */
-function RailCard({ project, index }: { project: Project; index: number }) {
-  const circuit = circuits[index % circuits.length];
+const ramp = (p: number, a: number, b: number) => Math.min(1, Math.max(0, (p - a) / (b - a)));
 
+function raceState(p: number): RaceState {
+  const go = p >= LIGHTS_OUT;
+  const lights = go
+    ? 0
+    : Math.min(5, Math.max(0, Math.ceil(((p - FIRST_LIGHT) / (LIGHTS_OUT - 0.025 - FIRST_LIGHT)) * 5)));
+  const shot =
+    ramp(p, LIGHTS_OUT, LIGHTS_OUT + 0.045) +
+    ramp(p, SECTORS[0][0] - 0.035, SECTORS[0][0] + 0.015) +
+    ramp(p, SECTORS[0][1], SECTORS[1][0] + 0.01) +
+    ramp(p, SECTORS[1][1], SECTORS[2][0] + 0.01);
+  return { lights, go, shot };
+}
+
+/** Loads the WebGL race when it's about to be needed and pauses it off screen. */
+function useRace(
+  rootRef: React.RefObject<HTMLElement | null>,
+  canvasRef: React.RefObject<HTMLCanvasElement | null>,
+  stateRef: React.RefObject<RaceState>,
+  dotRef: React.RefObject<SVGGElement | null>,
+  enabled: boolean
+) {
+  const engineRef = useRef<RaceEngine | null>(null);
+  const [outline, setOutline] = useState<string | null>(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const canvas = canvasRef.current;
+    if (!enabled || !root || !canvas) return;
+
+    let cancelled = false;
+    let visible = false;
+
+    const load = async (quiet: Quiet) => {
+      try {
+        const { RaceEngine } = await import("@/lib/race/engine");
+        await document.fonts.ready;
+        await quiet();
+        if (cancelled) return;
+        const engine = new RaceEngine(canvas, window.innerWidth < 768);
+        engineRef.current = engine;
+        await engine.ready(quiet);
+        if (cancelled) return;
+        engine.set(stateRef.current);
+        engine.onCar = (x, y) => dotRef.current?.setAttribute("transform", `translate(${x} ${y})`);
+        setOutline(`M${engine.outline.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`);
+        canvas.style.opacity = "1";
+        if (visible) engine.start();
+      } catch (error) {
+        // No WebGL: the painted backdrop and every project still show.
+        console.warn("Race scene unavailable, showing the static version.", error);
+      }
+    };
+
+    const cancelLoad = loadWhenQuiet(root, load, 900);
+    const onScreen = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      if (visible) engineRef.current?.start();
+      else engineRef.current?.stop();
+      // Flush against the edge of the screen doesn't count as visible
+    }, { rootMargin: "-2px 0px" });
+    onScreen.observe(root);
+    const ro = new ResizeObserver(() => engineRef.current?.resize());
+    ro.observe(canvas);
+
+    return () => {
+      cancelled = true;
+      cancelLoad();
+      onScreen.disconnect();
+      ro.disconnect();
+      engineRef.current?.dispose();
+      engineRef.current = null;
+    };
+  }, [enabled, rootRef, canvasRef, stateRef, dotRef]);
+
+  return { engineRef, outline };
+}
+
+function ProjectPanel({ project, className = "" }: { project: FeaturedProject; className?: string }) {
   return (
-    <a
-      href={project.githubUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group relative shrink-0 w-[82vw] sm:w-[460px] h-[62vh] min-h-[420px] border border-[rgba(201,147,58,0.22)] bg-[rgba(10,10,10,0.55)] backdrop-blur-sm px-7 sm:px-9 py-8 flex flex-col justify-between overflow-hidden transition-colors duration-300 hover:border-[rgba(201,147,58,0.75)]"
-    >
-      {/* Giant ghost index */}
-      <span
-        className="absolute -bottom-8 -right-3 font-[var(--font-display)] font-bold leading-none text-[9rem] sm:text-[11rem] text-stroke-gold opacity-25 group-hover:opacity-60 transition-opacity duration-300 pointer-events-none select-none"
-        aria-hidden="true"
-      >
-        {String(index + 1).padStart(2, "0")}
-      </span>
-
-      {/* Track map — draws itself as the card rolls in */}
-      <svg
-        viewBox="0 0 120 120"
-        className="absolute top-6 right-6 w-24 h-24 sm:w-28 sm:h-28 pointer-events-none opacity-30 group-hover:opacity-70 transition-opacity duration-300"
-        aria-hidden="true"
-      >
-        <motion.path
-          d={circuit.path}
-          fill="none"
-          stroke="var(--color-gold)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-          initial={{ pathLength: 0 }}
-          whileInView={{ pathLength: 1 }}
-          viewport={{ once: true, margin: "-40px" }}
-          transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }}
-        />
-        {/* Start/finish marker */}
-        <circle cx="24" cy="96" r="3" fill="var(--color-amber)" />
-      </svg>
-
-      {/* Top row */}
-      <div className="relative z-10">
-        <div className="mb-6">
-          <span className="font-[var(--font-mono)] text-[10px] tracking-[0.3em] text-[var(--color-text-secondary)] uppercase">
-            Round {String(index + 1).padStart(2, "0")}
-          </span>
-        </div>
-
-        <h3 className="font-[var(--font-display)] text-3xl sm:text-4xl font-bold uppercase tracking-tight text-[var(--color-chalk)] leading-[0.95] mb-3 break-words pr-24 sm:pr-28 group-hover:text-[var(--color-gold)] transition-colors duration-300">
-          {project.name.replace(/[-_]/g, " ")}
-        </h3>
-        <p className="font-[var(--font-display)] text-sm sm:text-base font-semibold uppercase tracking-[0.14em] text-[var(--color-gold)] opacity-90">
-          {project.problem}
-        </p>
-        <p className="font-[var(--font-mono)] text-[9px] tracking-[0.25em] uppercase text-[var(--color-text-secondary)] mt-3 opacity-80">
-          {circuit.type} · {circuit.laps} laps · {circuit.km} km
-        </p>
-      </div>
-
-      {/* Bottom block */}
-      <div className="relative z-10">
-        <p className="font-[var(--font-body)] text-sm text-[var(--color-text-secondary)] leading-relaxed mb-6 max-w-[34ch]">
-          {project.description}
-        </p>
-        <div className="flex flex-wrap gap-2 mb-6">
-          {project.stack.map((tech) => (
-            <span
-              key={tech}
-              className="font-[var(--font-mono)] text-[9px] tracking-wider text-[var(--color-text-secondary)] border border-[rgba(201,147,58,0.2)] px-2 py-1 uppercase"
-            >
-              {tech}
-            </span>
-          ))}
-        </div>
-        <span className="inline-flex items-center gap-2 font-[var(--font-mono)] text-[11px] tracking-[0.2em] uppercase text-[var(--color-chalk)]">
-          Race report
-          <span className="inline-block transition-transform duration-300 group-hover:translate-x-2 text-[var(--color-gold)]">
-            →
-          </span>
-        </span>
-      </div>
-    </a>
+    <article className={className}>
+      <h3 className="line poster type-1 max-w-[16ch] text-chalk text-balance">
+        {project.name}
+      </h3>
+      <p className="line mt-4 max-w-[36ch] text-lg sm:text-xl leading-snug text-chalk text-pretty">
+        {project.summary}
+      </p>
+      <p className="line label mt-3 text-[rgba(240,237,230,0.75)]">{project.stack.join(", ")}</p>
+      <p className="line mt-6 flex flex-wrap gap-4">
+        {project.links.map((l) => (
+          <a
+            key={l.href}
+            href={l.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="label border border-chalk px-5 py-2.5 transition-colors hover:bg-chalk hover:text-ink"
+          >
+            {l.label}
+            <span className="sr-only"> for {project.name}, opens in a new tab</span>
+          </a>
+        ))}
+      </p>
+    </article>
   );
 }
 
-/* ─── Scene — pinned horizontal race calendar ────────────────────────────── */
+/* ─── Scene 6: lights out. Three projects, three sectors, one lap ───────── */
 export default function Kickoff() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [railRange, setRailRange] = useState(0);
+  const reduced = usePrefersReducedMotion();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dotRef = useRef<SVGGElement>(null);
+  const stateRef = useRef<RaceState>({ lights: 0, go: false, shot: 0 });
+  const { engineRef, outline } = useRace(rootRef, canvasRef, stateRef, dotRef, !reduced);
 
-  // How far the rail must travel: its full width minus one viewport
-  useEffect(() => {
-    const measure = () => {
-      if (!trackRef.current) return;
-      setRailRange(Math.max(0, trackRef.current.scrollWidth - window.innerWidth));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, []);
+  useGSAP(
+    () => {
+      const root = rootRef.current;
+      if (reduced || !root) return;
+      const tl = gsap.timeline({ paused: true, defaults: { ease: "none" } });
+      tl.fromTo(".map", { opacity: 0 }, { opacity: 1, duration: 0.03 }, SECTORS[0][0] - 0.03);
+      tl.set({}, {}, 1); // timeline positions read as scroll fractions
+      // The radio comes in while the grid is still scrolling into place
+      const radio = gsap.fromTo(
+        ".radio-in",
+        { x: 70, autoAlpha: 0 },
+        { x: 0, autoAlpha: 1, duration: 1, ease: "power2.out", paused: true }
+      );
+      // Then the pit wall answers, and the call comes as the lights go out
+      tl.fromTo(".radio-reply", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.015, ease: "power2.out" }, 0.035)
+        .to(".radio", { x: 60, autoAlpha: 0, duration: 0.015, ease: "power2.in" }, LIGHTS_OUT - 0.012)
+        .fromTo(".call", { x: -90, autoAlpha: 0 }, { x: 0, autoAlpha: 1, duration: 0.02, ease: "power3.out" }, LIGHTS_OUT + 0.008)
+        .to(".call", { x: 90, autoAlpha: 0, duration: 0.015, ease: "power2.in" }, SECTORS[0][0] - 0.02);
+      tl.to(".grid-title", { yPercent: -60, autoAlpha: 0, duration: 0.02, ease: "power2.in" }, LIGHTS_OUT - 0.012);
+      gsap.utils.toArray<HTMLElement>(".sector").forEach((panel, i) => {
+        const [a, b] = SECTORS[i];
+        const lines = panel.querySelectorAll(".line");
+        tl.set(panel, { autoAlpha: 1 }, a - 0.001)
+          .fromTo(lines, { x: -70, opacity: 0 }, { x: 0, opacity: 1, duration: 0.035, stagger: 0.007, ease: "power3.out" }, a);
+        if (i < SECTORS.length - 1)
+          tl.to(lines, { x: -50, opacity: 0, duration: 0.025, stagger: 0.003, ease: "power2.in" }, b - 0.012)
+            .set(panel, { autoAlpha: 0 }, b + 0.028);
+      });
 
-  // Live-measured progress — same fix as the tunnel manifesto; the rail's
-  // own height also changes after mount when railRange is measured, which
-  // makes stale-offset tracking especially likely here.
-  const scrollYProgress = useSectionProgress(sectionRef);
-  const x = useTransform(scrollYProgress, [0, 1], [0, -railRange]);
+      // Measured from the live layout every time. Scenes above change height
+      // after loading, so a position worked out once would leave this late.
+      let last = -1;
+      const update = () => {
+        const { top, height } = root.getBoundingClientRect();
+        const vh = window.innerHeight;
+        radio.progress(ramp(-top / vh, -0.5, -0.08));
+        const p = ramp(-top, 0, height - vh);
+        if (p === last) return;
+        stateRef.current = raceState(p);
+        engineRef.current?.set(stateRef.current);
+        if (last < 0) tl.progress(p);
+        else gsap.to(tl, { progress: p, duration: 0.3, ease: "power2.out", overwrite: true });
+        last = p;
+      };
+      update();
+      const layout = new ResizeObserver(update);
+      layout.observe(document.body);
+      window.addEventListener("scroll", update, { passive: true });
+      window.addEventListener("resize", update);
+      return () => {
+        layout.disconnect();
+        window.removeEventListener("scroll", update);
+        window.removeEventListener("resize", update);
+        gsap.killTweensOf(tl);
+      };
+    },
+    { scope: rootRef, dependencies: [reduced], revertOnUpdate: true }
+  );
 
   return (
-    <section
-      id="halftime"
-      ref={sectionRef}
-      className="relative bg-[var(--color-tunnel)]"
-      // 1px of vertical scroll = 1px of horizontal glide
-      style={{ height: `calc(100vh + ${railRange}px)` }}
-    >
-      <div className="sticky top-0 h-screen overflow-hidden flex flex-col justify-center">
-        {/* Chequered handoff from the start lights */}
-        <div
-          className="absolute top-0 left-0 right-0 h-2 opacity-20 pointer-events-none"
-          style={{
-            background:
-              "repeating-conic-gradient(var(--color-gold) 0% 25%, transparent 0% 50%) 0 0 / 10px 10px",
-          }}
-        />
-
-        {/* Floodlight ambience */}
-        <div
-          className="absolute top-0 left-0 right-0 h-48 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 100% at 50% 0%, rgba(201,147,58,0.12) 0%, transparent 80%)",
-          }}
-        />
-
-        {/* Header row */}
-        <div className="px-6 sm:px-12 lg:px-20 mb-8 sm:mb-10">
-          <div className="flex items-baseline gap-4 mb-4">
-            <span className="font-[var(--font-display)] font-bold text-stroke-gold tracking-tight text-3xl sm:text-4xl">
-              06
-            </span>
-            <p className="font-[var(--font-mono)] text-[10px] sm:text-xs tracking-[0.4em] text-[var(--color-gold)] uppercase">
-              The Season So Far — Every Project, A Grand Prix
-            </p>
-            <div className="h-px flex-1 bg-[rgba(201,147,58,0.25)]" />
-            <p className="hidden sm:block font-[var(--font-mono)] text-[10px] tracking-[0.25em] text-[var(--color-text-secondary)] uppercase">
-              Scroll — DRS is open
-            </p>
-          </div>
-          <h2 className="font-[var(--font-display)] text-5xl sm:text-7xl font-bold uppercase tracking-tight leading-none text-[var(--color-chalk)]">
-            The <span className="text-stroke-gold">Projects</span>
-          </h2>
-        </div>
-
-        {/* The rail */}
-        <motion.div
-          ref={trackRef}
-          className="flex gap-5 sm:gap-8 px-6 sm:px-12 lg:px-20 items-stretch"
-          style={{ x }}
-        >
-          {projects.map((project, i) => (
-            <RailCard key={project.id} project={project} index={i} />
-          ))}
-
-          {/* End card — the full championship */}
-          <a
-            href="https://github.com/Ritesh-ch7"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group relative shrink-0 w-[70vw] sm:w-[380px] h-[62vh] min-h-[420px] border border-dashed border-[rgba(201,147,58,0.35)] flex flex-col items-center justify-center gap-4 transition-colors duration-300 hover:border-[var(--color-gold)] hover:bg-[rgba(201,147,58,0.04)]"
-          >
-            <span className="font-[var(--font-display)] text-4xl sm:text-5xl font-bold uppercase tracking-tight text-stroke-chalk group-hover:text-stroke-gold transition-all text-center leading-none">
-              Full
-              <br />
-              Season
-            </span>
-            <span className="font-[var(--font-mono)] text-[11px] tracking-[0.25em] uppercase text-[var(--color-text-secondary)] group-hover:text-[var(--color-gold)] transition-colors">
-              Full championship on GitHub →
-            </span>
-          </a>
-        </motion.div>
-
-        {/* Lap progress — split into three sectors */}
-        <div className="px-6 sm:px-12 lg:px-20 mt-8 sm:mt-10">
-          <div className="flex justify-between mb-2 font-[var(--font-mono)] text-[9px] tracking-[0.3em] uppercase text-[var(--color-text-secondary)] opacity-70">
-            <span>S1</span>
-            <span>S2</span>
-            <span>S3</span>
-            <span className="text-[var(--color-gold)]">Season review</span>
-          </div>
-          <div className="h-px bg-[rgba(201,147,58,0.15)] relative">
-            <motion.div
-              className="absolute inset-y-0 left-0 origin-left bg-[var(--color-gold)]"
-              style={{ scaleX: scrollYProgress, width: "100%" }}
-            />
-            {/* Sector splits */}
-            {["33.333%", "66.666%"].map((left) => (
-              <span
-                key={left}
-                className="absolute top-1/2 -translate-y-1/2 w-px h-2.5 bg-[rgba(201,147,58,0.5)]"
-                style={{ left }}
-              />
+    <section id="projects" className="relative bg-asphalt">
+      {reduced ? (
+        <div className="px-[var(--gutter)] pt-[16vh] pb-[8vh]">
+          <h2 className="poster type-1 text-chalk">Projects</h2>
+          <TeamRadio className="mt-[6vh] max-w-[25rem]" />
+          <div className="mt-[8vh] grid gap-[10vh]">
+            {featured.map((p) => (
+              <ProjectPanel key={p.id} project={p} />
             ))}
           </div>
         </div>
+      ) : (
+        <div ref={rootRef} className="relative h-[540vh]">
+          <div className="sticky top-0 h-[100svh] overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(ellipse 60% 45% at 68% 62%, rgba(225,6,0,0.3), transparent 70%), linear-gradient(#050507, #0C0C10)",
+              }}
+            />
+            <canvas
+              ref={canvasRef}
+              aria-hidden="true"
+              className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-1000"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-[linear-gradient(to_top,rgba(5,5,7,0.92)_0%,rgba(5,5,7,0.55)_42%,transparent_64%)] md:bg-[linear-gradient(to_right,rgba(5,5,7,0.86)_0%,rgba(5,5,7,0.5)_36%,transparent_62%)]"
+            />
+
+            <div className="grid-title absolute inset-x-[var(--gutter)] bottom-[6vh]">
+              <h2 className="poster type-1 text-chalk">Projects</h2>
+            </div>
+            <div className="radio-in invisible absolute inset-x-[var(--gutter)] bottom-[calc(6vh+4.5rem)] md:left-auto md:bottom-[6vh] md:w-[25rem]">
+              <TeamRadio className="radio" />
+            </div>
+            <p className="call poster type-1 invisible absolute left-[var(--gutter)] bottom-[6vh] text-chalk">
+              <span className="block -skew-x-6">
+                Lights out and
+                <br />
+                away we go!
+              </span>
+            </p>
+
+            {featured.map((p) => (
+              <div
+                key={p.id}
+                className="sector invisible absolute inset-x-[var(--gutter)] bottom-[5vh] md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:max-w-[46vw]"
+              >
+                <ProjectPanel project={p} />
+              </div>
+            ))}
+
+            {/* Live track map */}
+            <svg
+              viewBox="0 0 100 100"
+              aria-hidden="true"
+              className="map absolute right-[var(--gutter)] top-20 w-24 md:top-auto md:bottom-[6vh] md:w-40 overflow-visible opacity-0"
+            >
+              <path d={outline ?? ""} fill="none" stroke="rgba(240,237,230,0.9)" strokeWidth="2" strokeLinejoin="round" />
+              <g ref={dotRef}>
+                <circle r="6.5" fill="rgba(225,6,0,0.4)" />
+                <circle r="3.2" fill="#FF2A1C" />
+              </g>
+            </svg>
+          </div>
+        </div>
+      )}
+
+      <div className="relative px-[var(--gutter)] pt-[12vh] pb-[16vh]">
+        <h3 className="poster type-2 text-chalk">More projects</h3>
+        <ul className="mt-7 border-b border-[rgba(240,237,230,0.2)]">
+          {more.map((p) => (
+            <li key={p.id} className="border-t border-[rgba(240,237,230,0.2)]">
+              <a
+                href={p.links[0].href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group relative flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 py-3.5 overflow-hidden"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 origin-left scale-x-0 bg-f1-red transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-x-100 group-focus-visible:scale-x-100"
+                />
+                <span className="relative font-display text-xl sm:text-2xl font-bold text-chalk transition-transform duration-500 md:group-hover:translate-x-3">
+                  {p.name}
+                  <span className="sr-only"> on GitHub, opens in a new tab</span>
+                </span>
+                <span className="relative text-[rgba(240,237,230,0.72)] transition-[color,transform] duration-500 group-hover:text-[#fff] md:group-hover:-translate-x-3">
+                  {p.stack.join(", ")}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

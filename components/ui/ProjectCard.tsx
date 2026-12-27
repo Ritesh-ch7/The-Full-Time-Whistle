@@ -1,7 +1,17 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Project } from "@/data/projects";
+
+interface Project {
+  id: string;
+  name: string;
+  problem: string;
+  description: string;
+  stack: string[];
+  status: "Shipped" | "In Progress" | "Archived";
+  githubUrl?: string;
+  liveUrl?: string;
+}
 
 export default function ProjectCard({ project }: { project: Project }) {
   const statusIcon = project.status === "Shipped" ? "✓" : project.status === "In Progress" ? "⚙" : "—";
@@ -24,22 +34,22 @@ export default function ProjectCard({ project }: { project: Project }) {
       />
 
       {/* Project number */}
-      <p className="font-[var(--font-mono)] text-[10px] tracking-[0.3em] text-[var(--color-text-secondary)] mb-4 uppercase">
+      <p className="font-mono text-[10px] tracking-[0.3em] text-[var(--color-text-secondary)] mb-4 uppercase">
         Project {project.id}
       </p>
 
       {/* Name + focus */}
       <div className="mb-4">
-        <h3 className="font-[var(--font-display)] text-2xl sm:text-3xl font-bold text-[var(--color-chalk)] uppercase tracking-tight">
+        <h3 className="font-display text-2xl sm:text-3xl font-bold text-[var(--color-chalk)] uppercase tracking-tight">
           {project.name}
         </h3>
-        <h4 className="font-[var(--font-display)] text-base sm:text-lg font-semibold text-[var(--color-text-secondary)] uppercase tracking-[0.12em] mt-1">
+        <h4 className="font-display text-base sm:text-lg font-semibold text-[var(--color-text-secondary)] uppercase tracking-[0.12em] mt-1">
           {project.problem}
         </h4>
       </div>
 
       {/* Description */}
-      <p className="font-[var(--font-body)] text-[var(--color-text-secondary)] text-sm leading-relaxed mb-6">
+      <p className="font-body text-[var(--color-text-secondary)] text-sm leading-relaxed mb-6">
         {project.description}
       </p>
 
@@ -49,7 +59,7 @@ export default function ProjectCard({ project }: { project: Project }) {
           {project.stack.map((tech) => (
             <span
               key={tech}
-              className="font-[var(--font-mono)] text-[10px] tracking-wider text-[var(--color-text-secondary)] border border-[var(--color-gold)] border-opacity-20 px-2 py-0.5 uppercase"
+              className="font-mono text-[10px] tracking-wider text-[var(--color-text-secondary)] border border-[var(--color-gold)] border-opacity-20 px-2 py-0.5 uppercase"
             >
               {tech}
             </span>
@@ -57,7 +67,7 @@ export default function ProjectCard({ project }: { project: Project }) {
         </div>
 
         <div className="flex items-center gap-4">
-          <span className={`font-[var(--font-mono)] text-xs tracking-wider ${statusColour} uppercase`}>
+          <span className={`font-mono text-xs tracking-wider ${statusColour} uppercase`}>
             {project.status} {statusIcon}
           </span>
 
@@ -66,7 +76,7 @@ export default function ProjectCard({ project }: { project: Project }) {
               href={project.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-[var(--font-mono)] text-[10px] text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors tracking-wider uppercase"
+              className="font-mono text-[10px] text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors tracking-wider uppercase"
             >
               GitHub →
             </a>
@@ -77,7 +87,7 @@ export default function ProjectCard({ project }: { project: Project }) {
               href={project.liveUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-[var(--font-mono)] text-[10px] text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors tracking-wider uppercase"
+              className="font-mono text-[10px] text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors tracking-wider uppercase"
             >
               Live →
             </a>
